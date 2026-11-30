@@ -325,9 +325,25 @@ await loadSuppliers();
 $("stock-form").addEventListener("submit",async e=>{
 e.preventDefault();
 hideMessage("stock-message");
+
 const product=$("stock-product").value;
 const variant=$("stock-variant").value||null;
+
+const productVariants=adminVariants.filter(v=>v.product_id===product);
+const activeVariants=productVariants.filter(v=>v.active);
+
+if(productVariants.length>0&&!variant){
+  showMessage("stock-message","Este produto tem variantes. Seleccione obrigatoriamente o tamanho e a cor.");
+  return;
+}
+
+if(productVariants.length>0&&(!activeVariants.some(v=>v.id===variant))){
+  showMessage("stock-message","Seleccione uma variante activa e válida.");
+  return;
+}
+
 const quantity=Number($("stock-quantity").value);
+  
 const cost=Number($("stock-cost").value);
 const date=$("stock-date").value;
 if(!product||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(cost)||cost<0||!date){
