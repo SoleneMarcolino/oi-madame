@@ -1,0 +1,648 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#252525">
+<title>Administração | Oi Madame</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<style>
+:root {
+  --dark:#252525;
+  --accent:#b88b72;
+  --bg:#f7f5f2;
+  --white:#fff;
+  --border:#e8e3df;
+  --muted:#777;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#292929}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+header{background:var(--dark);color:white;padding:18px}
+header h1{font-family:Georgia,serif;margin:0;font-size:23px}
+header p{margin:5px 0 0;color:#ddd;font-size:13px}
+main{max-width:1100px;margin:auto;padding:20px}
+.panel{background:white;padding:20px;border-radius:8px;margin-bottom:18px;border:1px solid var(--border)}
+h2{font-family:Georgia,serif;margin-top:0}
+h3{margin-top:0}
+input,select,textarea{width:100%;padding:12px;margin:6px 0 13px;border:1px solid var(--border);border-radius:5px;background:white}
+button.primary{background:var(--dark);color:white;border:0;padding:12px 18px;border-radius:5px}
+button.secondary{background:#eee;color:#222;border:0;padding:10px 14px;border-radius:5px}
+button.danger{background:#a33;color:white;border:0;padding:9px 12px;border-radius:5px}
+.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:16px}
+.tabs button{white-space:nowrap;border:1px solid var(--border);background:white;padding:11px 15px;border-radius:5px}
+.tabs button.active{background:var(--dark);color:white}
+.hidden{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.stat{background:var(--bg);padding:16px;border-radius:6px}
+.stat strong{display:block;font-size:22px;margin-top:8px;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+.table-wrap{overflow-x:auto}
+.message{padding:12px;background:#f3eee9;border-radius:5px;margin:10px 0;white-space:pre-wrap}
+.product-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
+.product-row img{width:58px;height:65px;object-fit:cover;border-radius:4px}
+.muted{color:var(--muted);font-size:13px}
+label{font-size:13px;font-weight:bold}
+@media(max-width:550px){main{padding:12px}.panel{padding:15px}header{padding:16px}}
+</style>
+</head>
+
+<body>
+<header>
+  <h1>Oi Madame</h1>
+  <p>Painel de administração</p>
+</header>
+
+<main>
+  <section id="login-panel" class="panel">
+    <h2>Acesso à administração</h2>
+    <p class="muted">Entre com o email e a palavra-passe do administrador.</p>
+    <form id="login-form">
+      <label>Email</label>
+      <input id="login-email" type="email" required autocomplete="username">
+      <label>Palavra-passe</label>
+      <input id="login-password" type="password" required autocomplete="current-password">
+      <button class="primary" type="submit">Entrar</button>
+    </form>
+    <div id="login-message" class="message hidden"></div>
+  </section>
+
+  <section id="admin-area" class="hidden">
+    <div class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <h2 style="margin-bottom:5px">Painel geral</h2>
+          <span class="muted" id="admin-email"></span>
+        </div>
+        <button class="secondary" onclick="logout()">Terminar sessão</button>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="active" onclick="showTab('dashboard',this)">Resumo</button>
+      <button onclick="showTab('products',this)">Produtos</button>
+      <button onclick="showTab('orders',this)">Encomendas</button>
+      <button onclick="showTab('expenses',this)">Despesas</button>
+      <button onclick="showTab('reports',this)">Relatórios</button>
+    </nav>
+
+    <section id="tab-dashboard" class="tab-content">
+      <div class="grid">
+        <div class="stat">Produtos<strong id="count-products">—</strong></div>
+        <div class="stat">Encomendas<strong id="count-orders">—</strong></div>
+        <div class="stat">Categorias<strong id="count-categories">—</strong></div>
+      </div>
+      <div class="panel" style="margin-top:16px">
+        <h3>Bem-vinda à administração</h3>
+        <p class="muted">Utilize os separadores para gerir a loja, acompanhar encomendas e consultar os resultados financeiros.</p>
+      </div>
+    </section>
+
+    <section id="tab-products" class="tab-content hidden">
+      <div class="panel">
+        <h2>Adicionar produto</h2>
+        <form id="product-form">
+          <label>Nome do produto</label>
+          <input id="product-name" required>
+          <label>Descrição</label>
+          <textarea id="product-description" rows="3"></textarea>
+          <label>Categoria</label>
+          <select id="product-category">
+            <option value="">Sem categoria</option>
+          </select>
+          <label>Preço (Kz)</label>
+          <input id="product-price" type="number" min="0" step="0.01" required>
+          <label>Stock inicial</label>
+          <input id="product-stock" type="number" min="0" step="1" value="0" required>
+          <label>Fotografia do produto</label>
+          <input id="product-image" type="file" accept="image/jpeg,image/png,image/webp">
+          <label style="display:flex;align-items:center;gap:8px">
+            <input id="product-featured" type="checkbox" style="width:auto;margin:0">
+            Destacar produto
+          </label>
+          <button class="primary" type="submit">Guardar produto</button>
+        </form>
+        <div id="product-message" class="message hidden"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Produtos registados</h2>
+        <input id="product-search" placeholder="Pesquisar produto..." oninput="renderAdminProducts()">
+        <div id="admin-products-list">A carregar...</div>
+      </div>
+    </section>
+
+    <section id="tab-orders" class="tab-content hidden">
+      <div class="panel">
+        <h2>Encomendas</h2>
+        <button class="secondary" onclick="loadOrders()">Atualizar encomendas</button>
+        <div id="orders-message" class="message hidden"></div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Referência</th>
+                <th>Cliente</th>
+                <th>Total</th>
+                <th>Pagamento</th>
+                <th>Estado</th>
+                <th>Ação</th>
+              </tr>
+            </thead>
+            <tbody id="orders-list">
+              <tr><td colspan="6">A carregar...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-expenses" class="tab-content hidden">
+      <div class="panel">
+        <h2>Registar despesa</h2>
+        <form id="expense-form">
+          <label>Descrição</label>
+          <input id="expense-description" required>
+          <label>Categoria da despesa</label>
+          <select id="expense-category" required>
+            <option value="">Escolher categoria</option>
+            <option>Transporte</option>
+            <option>Publicidade</option>
+            <option>Embalagens</option>
+            <option>Comunicações</option>
+            <option>Aluguer</option>
+            <option>Outros</option>
+          </select>
+          <label>Valor (Kz)</label>
+          <input id="expense-amount" type="number" min="0.01" step="0.01" required>
+          <label>Data da despesa</label>
+          <input id="expense-date" type="date" required>
+          <label>Forma de pagamento</label>
+          <select id="expense-payment">
+            <option value="">Não especificada</option>
+            <option>Transferência Bancária</option>
+            <option>Multicaixa Express</option>
+            <option>PayPay</option>
+            <option>Dinheiro</option>
+          </select>
+          <label>Observações</label>
+          <textarea id="expense-notes" rows="2"></textarea>
+          <button class="primary" type="submit">Registar despesa</button>
+        </form>
+        <div id="expense-message" class="message hidden"></div>
+      </div>
+    </section>
+
+    <section id="tab-reports" class="tab-content hidden">
+      <div class="panel">
+        <h2>Relatório financeiro</h2>
+        <p class="muted">Os resultados consideram a data de confirmação do pagamento.</p>
+        <label>Data inicial</label>
+        <input id="report-start" type="date">
+        <label>Data final</label>
+        <input id="report-end" type="date">
+        <button class="primary" onclick="loadReport()">Consultar relatório</button>
+        <div id="report-message" class="message hidden"></div>
+        <div id="report-results" class="grid" style="margin-top:15px"></div>
+      </div>
+    </section>
+  </section>
+</main>
+
+<script>
+const SUPABASE_URL = "https://ucebgzraprgvnneontlv.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ptilDo4li782H-D2Fiigrw_BqPMAG1W";
+
+const supabaseClient = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+let adminProducts = [];
+let adminCategories = [];
+
+function showMessage(id, message) {
+  const element = document.getElementById(id);
+  element.textContent = message;
+  element.classList.remove("hidden");
+}
+
+function hideMessage(id) {
+  document.getElementById(id).classList.add("hidden");
+}
+
+function money(value) {
+  return Number(value || 0).toLocaleString("pt-PT") + " Kz";
+}
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  })[character]);
+}
+
+function showTab(name, button) {
+  document.querySelectorAll(".tab-content").forEach(section => {
+    section.classList.add("hidden");
+  });
+  document.getElementById("tab-" + name).classList.remove("hidden");
+
+  document.querySelectorAll(".tabs button").forEach(item => {
+    item.classList.remove("active");
+  });
+  button.classList.add("active");
+
+  if (name === "orders") loadOrders();
+  if (name === "products") loadProducts();
+}
+
+async function checkAdmin() {
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  const session = sessionData.session;
+
+  if (!session) {
+    document.getElementById("login-panel").classList.remove("hidden");
+    document.getElementById("admin-area").classList.add("hidden");
+    return;
+  }
+
+  const { data: profile, error } = await supabaseClient
+    .from("profiles")
+    .select("role")
+    .eq("id", session.user.id)
+    .maybeSingle();
+
+  if (error || !profile || profile.role !== "admin") {
+    await supabaseClient.auth.signOut();
+    showMessage("login-message", "Esta conta não tem autorização de administrador.");
+    document.getElementById("login-panel").classList.remove("hidden");
+    return;
+  }
+
+  document.getElementById("login-panel").classList.add("hidden");
+  document.getElementById("admin-area").classList.remove("hidden");
+  document.getElementById("admin-email").textContent = session.user.email || "";
+  await loadDashboard();
+}
+
+document.getElementById("login-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("login-message");
+
+  const email = document.getElementById("login-email").value.trim();
+  const password = document.getElementById("login-password").value;
+
+  const { error } = await supabaseClient.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    showMessage("login-message", "Não foi possível entrar: " + error.message);
+    return;
+  }
+
+  await checkAdmin();
+});
+
+async function logout() {
+  await supabaseClient.auth.signOut();
+  location.reload();
+}
+
+async function loadDashboard() {
+  const [products, orders, categories] = await Promise.all([
+    supabaseClient.from("products").select("id", {count:"exact",head:true}),
+    supabaseClient.from("orders").select("id", {count:"exact",head:true}),
+    supabaseClient.from("categories").select("id", {count:"exact",head:true})
+  ]);
+
+  document.getElementById("count-products").textContent =
+    products.error ? "—" : products.count;
+  document.getElementById("count-orders").textContent =
+    orders.error ? "—" : orders.count;
+  document.getElementById("count-categories").textContent =
+    categories.error ? "—" : categories.count;
+
+  await loadProducts();
+  await loadCategories();
+}
+
+async function loadCategories() {
+  const { data, error } = await supabaseClient
+    .from("categories")
+    .select("id,name")
+    .eq("active", true)
+    .order("name");
+
+  if (error) {
+    console.error(error);
+    return;
+  }
+
+  adminCategories = data || [];
+  const select = document.getElementById("product-category");
+  select.innerHTML = '<option value="">Sem categoria</option>';
+
+  adminCategories.forEach(category => {
+    const option = document.createElement("option");
+    option.value = category.id;
+    option.textContent = category.name;
+    select.appendChild(option);
+  });
+}
+
+async function loadProducts() {
+  const { data, error } = await supabaseClient
+    .from("products")
+    .select("id,name,description,price,stock,image_url,category_id,active,featured")
+    .order("created_at", {ascending:false});
+
+  if (error) {
+    document.getElementById("admin-products-list").textContent =
+      "Erro ao carregar produtos: " + error.message;
+    return;
+  }
+
+  adminProducts = data || [];
+  renderAdminProducts();
+}
+
+function renderAdminProducts() {
+  const search = document.getElementById("product-search").value
+    .trim().toLowerCase();
+
+  const filtered = adminProducts.filter(product =>
+    product.name.toLowerCase().includes(search)
+  );
+
+  const container = document.getElementById("admin-products-list");
+
+  if (!filtered.length) {
+    container.innerHTML = '<p class="muted">Ainda não existem produtos registados.</p>';
+    return;
+  }
+
+  container.innerHTML = filtered.map(product => `
+    <div class="product-row">
+      ${product.image_url
+        ? `<img src="${escapeHTML(product.image_url)}" alt="">`
+        : `<div style="width:58px;height:65px;background:#eee"></div>`}
+      <div style="flex:1">
+        <strong>${escapeHTML(product.name)}</strong>
+        <div class="muted">${money(product.price)} · Stock: ${product.stock}</div>
+        <div class="muted">${product.active ? "Ativo" : "Inativo"}</div>
+      </div>
+      <button class="secondary" onclick="toggleProduct('${product.id}',${!product.active})">
+        ${product.active ? "Desativar" : "Ativar"}
+      </button>
+    </div>
+  `).join("");
+}
+
+document.getElementById("product-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("product-message");
+
+  const name = document.getElementById("product-name").value.trim();
+  const description = document.getElementById("product-description").value.trim();
+  const categoryId = document.getElementById("product-category").value || null;
+  const price = Number(document.getElementById("product-price").value);
+  const stock = Number(document.getElementById("product-stock").value);
+  const featured = document.getElementById("product-featured").checked;
+  const file = document.getElementById("product-image").files[0];
+
+  if (!name || !Number.isFinite(price) || price < 0 ||
+      !Number.isInteger(stock) || stock < 0) {
+    showMessage("product-message", "Verifique o nome, preço e stock.");
+    return;
+  }
+
+  let imageUrl = null;
+
+  if (file) {
+    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
+      showMessage("product-message", "A fotografia deve ser JPG, PNG ou WEBP.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      showMessage("product-message", "A fotografia não pode ultrapassar 5 MB.");
+      return;
+    }
+
+    const extension = file.name.split(".").pop().toLowerCase();
+    const filePath = "produtos/" + crypto.randomUUID() + "." + extension;
+
+    const { error: uploadError } = await supabaseClient.storage
+      .from("oi-madame-products")
+      .upload(filePath, file, { upsert:false });
+
+    if (uploadError) {
+      showMessage("product-message", "Erro ao carregar fotografia: " + uploadError.message);
+      return;
+    }
+
+    const { data: publicData } = supabaseClient.storage
+      .from("oi-madame-products")
+      .getPublicUrl(filePath);
+
+    imageUrl = publicData.publicUrl;
+  }
+
+  const { error } = await supabaseClient.from("products").insert({
+    name,
+    description,
+    category_id: categoryId,
+    price,
+    stock,
+    image_url: imageUrl,
+    active: true,
+    featured
+  });
+
+  if (error) {
+    showMessage("product-message", "Erro ao guardar produto: " + error.message);
+    return;
+  }
+
+  document.getElementById("product-form").reset();
+  showMessage("product-message", "Produto guardado com sucesso.");
+  await loadProducts();
+  await loadDashboard();
+});
+
+async function toggleProduct(id, active) {
+  if (!confirm(active ? "Ativar este produto?" : "Desativar este produto?")) return;
+
+  const { error } = await supabaseClient
+    .from("products")
+    .update({active})
+    .eq("id", id);
+
+  if (error) {
+    alert("Não foi possível atualizar: " + error.message);
+    return;
+  }
+
+  await loadProducts();
+}
+
+async function loadOrders() {
+  const body = document.getElementById("orders-list");
+  body.innerHTML = '<tr><td colspan="6">A carregar encomendas...</td></tr>';
+
+  const { data, error } = await supabaseClient
+    .from("orders")
+    .select("id,order_reference,customer_name,customer_phone,total,payment_status,order_status,payment_method,created_at")
+    .order("created_at", {ascending:false})
+    .limit(100);
+
+  if (error) {
+    body.innerHTML = `<tr><td colspan="6">Erro: ${escapeHTML(error.message)}</td></tr>`;
+    return;
+  }
+
+  if (!data || !data.length) {
+    body.innerHTML = '<tr><td colspan="6">Ainda não existem encomendas.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = data.map(order => `
+    <tr>
+      <td>${escapeHTML(order.order_reference || order.id)}</td>
+      <td>${escapeHTML(order.customer_name)}<br>${escapeHTML(order.customer_phone)}</td>
+      <td>${money(order.total)}</td>
+      <td>${escapeHTML(order.payment_status)}<br><span class="muted">${escapeHTML(order.payment_method || "")}</span></td>
+      <td>${escapeHTML(order.order_status)}</td>
+      <td>
+        ${order.payment_status !== "Pago"
+          ? `<button class="primary" onclick="confirmPayment('${order.id}')">Confirmar pagamento</button>`
+          : `<span class="muted">Pagamento confirmado</span>`}
+      </td>
+    </tr>
+  `).join("");
+}
+
+async function confirmPayment(orderId) {
+  if (!confirm("Confirmas que recebeste o pagamento desta encomenda? Esta ação atualiza o stock.")) return;
+
+  const { error } = await supabaseClient.rpc("confirm_order_payment", {
+    p_order_id: orderId
+  });
+
+  if (error) {
+    showMessage("orders-message", "Não foi possível confirmar: " + error.message);
+    return;
+  }
+
+  showMessage("orders-message", "Pagamento confirmado e stock atualizado.");
+  await loadOrders();
+  await loadDashboard();
+}
+
+document.getElementById("expense-form").addEventListener("submit", async event => {
+  event.preventDefault();
+  hideMessage("expense-message");
+
+  const args = {
+    p_description: document.getElementById("expense-description").value.trim(),
+    p_category: document.getElementById("expense-category").value,
+    p_amount: Number(document.getElementById("expense-amount").value),
+    p_expense_date: document.getElementById("expense-date").value,
+    p_payment_method: document.getElementById("expense-payment").value || null,
+    p_notes: document.getElementById("expense-notes").value.trim() || null
+  };
+
+  const { error } = await supabaseClient.rpc("register_expense", args);
+
+  if (error) {
+    showMessage("expense-message", "Erro ao registar despesa: " + error.message);
+    return;
+  }
+
+  document.getElementById("expense-form").reset();
+  showMessage("expense-message", "Despesa registada com sucesso.");
+});
+
+async function loadReport() {
+
+  hideMessage("report-message");
+
+  const start = document.getElementById("report-start").value;
+  const end = document.getElementById("report-end").value;
+
+  if (!start || !end || start > end) {
+    showMessage("report-message", "Escolha um intervalo de datas válido.");
+    return;
+  }
+
+  const { data, error } = await supabaseClient.rpc("get_financial_report", {
+    p_start_date: start,
+    p_end_date: end
+  });
+
+  if (error) {
+    showMessage("report-message", "Erro ao consultar relatório: " + error.message);
+    return;
+  }
+
+  const report = data || {};
+
+  const fields = [
+    ["Vendas recebidas", report.sales_total, true],
+    ["Encomendas pagas", report.paid_orders, false],
+    ["Artigos vendidos", report.items_sold, false],
+    ["Custo de aquisição", report.acquisition_cost, true],
+    ["Despesas", report.expenses_total, true],
+    ["Lucro bruto", report.gross_profit, true],
+    ["Lucro líquido", report.net_profit, true]
+  ];
+
+  document.getElementById("report-results").innerHTML =
+    fields.map(([label, value, isMoney]) => `
+      <div class="stat">
+        ${label}
+        <strong>
+          ${value === null || value === undefined
+            ? "Por apurar"
+            : isMoney ? money(value) : value}
+        </strong>
+      </div>
+    `).join("") + `
+      <div class="stat">
+        Situação do relatório
+        <strong style="font-size:15px">
+          ${escapeHTML(report.profit_status || "Disponível")}
+        </strong>
+      </div>
+    `;
+}
+
+supabaseClient.auth.onAuthStateChange(() => {
+  setTimeout(checkAdmin, 0);
+});
+
+checkAdmin();
+</script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  
