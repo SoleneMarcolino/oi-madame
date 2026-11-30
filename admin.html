@@ -132,7 +132,8 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 <script>
 const SUPABASE_URL="https://ucebgzraprgvnneontlv.supabase.co";
 const SUPABASE_KEY="sb_publishable_ptilDo4li782H-D2Fiigrw_BqPMAG1W";
-const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const supabaseReady=!!(window.supabase&&window.supabase.createClient);
+const supabaseClient=supabaseReady?window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
 let adminProducts=[],adminCategories=[],adminVariants=[],adminSuppliers=[];
 const $=id=>document.getElementById(id);
 function showMessage(id,msg){$(id).textContent=msg;$(id).classList.remove("hidden")}
@@ -146,11 +147,34 @@ if(name==="products")await loadProducts();
 if(name==="variants"){await loadProducts();await loadVariants()}
 if(name==="stock"){await loadProducts();await loadVariants();await loadSuppliers();await loadMovements()}
 if(name==="suppliers")await loadSuppliers()}
-async function checkAdmin(){const {data:{session}}=await supabaseClient.auth.getSession();if(!session){$("login-panel").classList.remove("hidden");$("admin-area").classList.add("hidden");return}
+async function checkAdmin(){
+if(!supabaseClient){$("login-panel").classList.remove("hidden");$("admin-area").classList.add("hidden");showMessage("login-message","A ligação ao serviço de autenticação não foi carregada. Verifique a internet e tente actualizar a página.");return}
+const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
+if(sessionError)throw sessionError;
+if(!session){$("login-panel").classList.remove("hidden");$("admin-area").classList.add("hidden");return}
 const {data:profile,error}=await supabaseClient.from("profiles").select("role").eq("id",session.user.id).maybeSingle();
-if(error||!profile||profile.role!=="admin"){await supabaseClient.auth.signOut();showMessage("login-message","Esta conta não tem autorização de administrador.");$("login-panel").classList.remove("hidden");return}
+if(error)throw error;
+if(!profile||profile.role!=="admin"){await supabaseClient.auth.signOut();showMessage("login-message","Esta conta não tem autorização de administrador.");$("login-panel").classList.remove("hidden");$("admin-area").classList.add("hidden");return}
 $("login-panel").classList.add("hidden");$("admin-area").classList.remove("hidden");$("admin-email").textContent=session.user.email||"";await loadDashboard()}
-$("login-form").addEventListener("submit",async e=>{e.preventDefault();hideMessage("login-message");const {error}=await supabaseClient.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});if(error){showMessage("login-message","Não foi possível entrar: "+error.message);return}await checkAdmin()});
+$("login-form").addEventListener("submit",async e=>{
+e.preventDefault();
+hideMessage("login-message");
+const button=e.currentTarget.querySelector('button[type="submit"]');
+const originalText=button.textContent;
+button.disabled=true;button.textContent="A entrar...";
+try{
+if(!supabaseClient)throw new Error("A biblioteca de autenticação não carregou. Verifique a ligação à internet e actualize a página.");
+const {error}=await supabaseClient.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});
+if(error)throw error;
+await checkAdmin();
+}catch(err){
+showMessage("login-message","Não foi possível entrar: "+(err?.message||String(err)));
+$("login-panel").classList.remove("hidden");
+$("admin-area").classList.add("hidden");
+}finally{
+button.disabled=false;button.textContent=originalText;
+}
+});
 async function logout(){await supabaseClient.auth.signOut();location.reload()}
 async function loadDashboard(){const [p,o,c,s]=await Promise.all([supabaseClient.from("products").select("id",{count:"exact",head:true}),supabaseClient.from("orders").select("id",{count:"exact",head:true}),supabaseClient.from("categories").select("id",{count:"exact",head:true}),supabaseClient.from("suppliers").select("id",{count:"exact",head:true})]);$("count-products").textContent=p.error?"—":p.count;$("count-orders").textContent=o.error?"—":o.count;$("count-categories").textContent=c.error?"—":c.count;$("count-suppliers").textContent=s.error?"—":s.count;await Promise.all([loadCategories(),loadProducts(),loadSuppliers()])}
 async function loadCategories(){const {data,error}=await supabaseClient.from("categories").select("id,name").eq("active",true).order("name");if(error){console.error(error);return}adminCategories=data||[];$("product-category").innerHTML='<option value="">Sem categoria</option>'+adminCategories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}
@@ -162,385 +186,317 @@ function resetProductForm(){$("product-form").reset();$("product-id").value="";$
 async function editProduct(id){const p=adminProducts.find(x=>x.id===id);if(!p)return;$("product-id").value=p.id;$("product-name").value=p.name;$("product-description").value=p.description||"";$("product-category").value=p.category_id||"";$("product-price").value=p.price;$("product-featured").checked=!!p.featured;$("product-form-title").textContent="Editar produto";$("cancel-product-edit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})}
 async function toggleProduct(id,active){if(!confirm(active?"Activar este produto?":"Desactivar este produto?"))return;const {error}=await supabaseClient.from("products").update({active}).eq("id",id);if(error){alert("Não foi possível actualizar: "+error.message);return}await loadProducts()}
 async function deleteProduct(id){if(!confirm("Eliminar definitivamente este produto? Se estiver associado a encomendas, a base de dados poderá impedir a eliminação."))return;const {error}=await supabaseClient.from("products").delete().eq("id",id);if(error){alert("Não foi possível eliminar: "+error.message);return}await loadProducts();await loadDashboard()}
-async function uploadProductImage(file){if(!file)return null;if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("A fotografia deve ser JPG, PNG ou WEBP.");if(file.size>5*1024*1024)throw Error("A fotografia não pode ultrapassar 5 MB.");const ext=file.name.split(".").pop().toLowerCase(),path="produtos/"+crypto.randomUUID()+"."+ext;const {error}=await supabaseClient.storage.from("oi-madame-products").upload(path,file,{upsert:false});if(error)throw error;return supabaseClient.storage.from("oi-madame-products").getPublicUrl(path).data.publicUrl}
-$("product-form").addEventListener("submit",async e=>{e.preventDefault();hideMessage("product-message");try{const id=$("product-id").value,name=$("product-name").value.trim(),price=Number($("product-price").value),file=$("product-image").files[0];if(!name||!Number.isFinite(price)||price<0)throw Error("Verifique o nome e o preço.");let image_url=undefined;if(file)image_url=await uploadProductImage(file);const values={name,description:$("product-description").value.trim(),category_id:$("product-category").value||null,price,featured:$("product-featured").checked};if(image_url)values.image_url=image_url;const result=id?await supabaseClient.from("products").update(values).eq("id",id):await supabaseClient.from("products").insert({...values,stock:0,image_url:image_url||null,active:true});if(result.error)throw result.error;showMessage("product-message",id?"Produto actualizado com sucessitem.classList.remove("active");
-  });
-  button.classList.add("active");
 
-  if (name === "orders") loadOrders();
-  if (name === "products") loadProducts();
+async function uploadProductImage(file){
+if(!file)return null;
+if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("A fotografia deve ser JPG, PNG ou WEBP.");
+if(file.size>5*1024*1024)throw Error("A fotografia não pode ultrapassar 5 MB.");
+const ext=file.name.split(".").pop().toLowerCase();
+const path="produtos/"+crypto.randomUUID()+"."+ext;
+const {error}=await supabaseClient.storage.from("oi-madame-products").upload(path,file,{upsert:false});
+if(error)throw error;
+return supabaseClient.storage.from("oi-madame-products").getPublicUrl(path).data.publicUrl;
 }
 
-async function checkAdmin() {
-  const { data: sessionData } = await supabaseClient.auth.getSession();
-  const session = sessionData.session;
-
-  if (!session) {
-    document.getElementById("login-panel").classList.remove("hidden");
-    document.getElementById("admin-area").classList.add("hidden");
-    return;
-  }
-
-  const { data: profile, error } = await supabaseClient
-    .from("profiles")
-    .select("role")
-    .eq("id", session.user.id)
-    .maybeSingle();
-
-  if (error || !profile || profile.role !== "admin") {
-    await supabaseClient.auth.signOut();
-    showMessage("login-message", "Esta conta não tem autorização de administrador.");
-    document.getElementById("login-panel").classList.remove("hidden");
-    return;
-  }
-
-  document.getElementById("login-panel").classList.add("hidden");
-  document.getElementById("admin-area").classList.remove("hidden");
-  document.getElementById("admin-email").textContent = session.user.email || "";
-  await loadDashboard();
+$("product-form").addEventListener("submit",async e=>{
+e.preventDefault();
+hideMessage("product-message");
+try{
+const id=$("product-id").value;
+const name=$("product-name").value.trim();
+const price=Number($("product-price").value);
+const file=$("product-image").files[0];
+if(!name||!Number.isFinite(price)||price<0)throw Error("Verifique o nome e o preço.");
+let image_url=undefined;
+if(file)image_url=await uploadProductImage(file);
+const values={
+name,
+description:$("product-description").value.trim(),
+category_id:$("product-category").value||null,
+price,
+featured:$("product-featured").checked
+};
+if(image_url)values.image_url=image_url;
+const result=id
+?await supabaseClient.from("products").update(values).eq("id",id)
+:await supabaseClient.from("products").insert({...values,stock:0,image_url:image_url||null,active:true});
+if(result.error)throw result.error;
+showMessage("product-message",id?"Produto actualizado com sucesso.":"Produto guardado com stock zero. Registe a mercadoria em Entradas e stock.");
+resetProductForm();
+await loadProducts();
+await loadDashboard();
+}catch(err){
+showMessage("product-message","Erro: "+err.message);
 }
-
-document.getElementById("login-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  hideMessage("login-message");
-
-  const email = document.getElementById("login-email").value.trim();
-  const password = document.getElementById("login-password").value;
-
-  const { error } = await supabaseClient.auth.signInWithPassword({
-    email,
-    password
-  });
-
-  if (error) {
-    showMessage("login-message", "Não foi possível entrar: " + error.message);
-    return;
-  }
-
-  await checkAdmin();
 });
 
-async function logout() {
-  await supabaseClient.auth.signOut();
-  location.reload();
+async function loadVariants(){
+const {data,error}=await supabaseClient.from("product_variants").select("id,product_id,variant_name,size,color,price,stock,active").order("created_at",{ascending:false});
+if(error){$("variants-list").textContent="Erro: "+error.message;return}
+adminVariants=data||[];
+const names=Object.fromEntries(adminProducts.map(p=>[p.id,p.name]));
+$("variants-list").innerHTML=adminVariants.length
+?adminVariants.map(v=>`<div class="product-row"><div style="flex:1"><strong>${esc(names[v.product_id]||"Produto")}</strong><div class="muted">Tamanho: ${esc(v.size||"—")} · Cor: ${esc(v.color||"—")} · Stock: ${v.stock} · ${v.price==null?"Preço do produto":money(v.price)}</div><div class="muted">${v.active?"Activa":"Inactiva"}</div></div><button class="secondary small" onclick="toggleVariant('${v.id}',${!v.active})">${v.active?"Desactivar":"Activar"}</button></div>`).join("")
+:'<p class="muted">Ainda não existem variantes.</p>';
+updateStockVariantOptions();
 }
 
-async function loadDashboard() {
-  const [products, orders, categories] = await Promise.all([
-    supabaseClient.from("products").select("id", {count:"exact",head:true}),
-    supabaseClient.from("orders").select("id", {count:"exact",head:true}),
-    supabaseClient.from("categories").select("id", {count:"exact",head:true})
-  ]);
-
-  document.getElementById("count-products").textContent =
-    products.error ? "—" : products.count;
-  document.getElementById("count-orders").textContent =
-    orders.error ? "—" : orders.count;
-  document.getElementById("count-categories").textContent =
-    categories.error ? "—" : categories.count;
-
-  await loadProducts();
-  await loadCategories();
-}
-
-async function loadCategories() {
-  const { data, error } = await supabaseClient
-    .from("categories")
-    .select("id,name")
-    .eq("active", true)
-    .order("name");
-
-  if (error) {
-    console.error(error);
-    return;
-  }
-
-  adminCategories = data || [];
-  const select = document.getElementById("product-category");
-  select.innerHTML = '<option value="">Sem categoria</option>';
-
-  adminCategories.forEach(category => {
-    const option = document.createElement("option");
-    option.value = category.id;
-    option.textContent = category.name;
-    select.appendChild(option);
-  });
-}
-
-async function loadProducts() {
-  const { data, error } = await supabaseClient
-    .from("products")
-    .select("id,name,description,price,stock,image_url,category_id,active,featured")
-    .order("created_at", {ascending:false});
-
-  if (error) {
-    document.getElementById("admin-products-list").textContent =
-      "Erro ao carregar produtos: " + error.message;
-    return;
-  }
-
-  adminProducts = data || [];
-  renderAdminProducts();
-}
-
-function renderAdminProducts() {
-  const search = document.getElementById("product-search").value
-    .trim().toLowerCase();
-
-  const filtered = adminProducts.filter(product =>
-    product.name.toLowerCase().includes(search)
-  );
-
-  const container = document.getElementById("admin-products-list");
-
-  if (!filtered.length) {
-    container.innerHTML = '<p class="muted">Ainda não existem produtos registados.</p>';
-    return;
-  }
-
-  container.innerHTML = filtered.map(product => `
-    <div class="product-row">
-      ${product.image_url
-        ? `<img src="${escapeHTML(product.image_url)}" alt="">`
-        : `<div style="width:58px;height:65px;background:#eee"></div>`}
-      <div style="flex:1">
-        <strong>${escapeHTML(product.name)}</strong>
-        <div class="muted">${money(product.price)} · Stock: ${product.stock}</div>
-        <div class="muted">${product.active ? "Ativo" : "Inativo"}</div>
-      </div>
-      <button class="secondary" onclick="toggleProduct('${product.id}',${!product.active})">
-        ${product.active ? "Desativar" : "Ativar"}
-      </button>
-    </div>
-  `).join("");
-}
-
-document.getElementById("product-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  hideMessage("product-message");
-
-  const name = document.getElementById("product-name").value.trim();
-  const description = document.getElementById("product-description").value.trim();
-  const categoryId = document.getElementById("product-category").value || null;
-  const price = Number(document.getElementById("product-price").value);
-  const stock = Number(document.getElementById("product-stock").value);
-  const featured = document.getElementById("product-featured").checked;
-  const file = document.getElementById("product-image").files[0];
-
-  if (!name || !Number.isFinite(price) || price < 0 ||
-      !Number.isInteger(stock) || stock < 0) {
-    showMessage("product-message", "Verifique o nome, preço e stock.");
-    return;
-  }
-
-  let imageUrl = null;
-
-  if (file) {
-    if (!["image/jpeg","image/png","image/webp"].includes(file.type)) {
-      showMessage("product-message", "A fotografia deve ser JPG, PNG ou WEBP.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showMessage("product-message", "A fotografia não pode ultrapassar 5 MB.");
-      return;
-    }
-
-    const extension = file.name.split(".").pop().toLowerCase();
-    const filePath = "produtos/" + crypto.randomUUID() + "." + extension;
-
-    const { error: uploadError } = await supabaseClient.storage
-      .from("oi-madame-products")
-      .upload(filePath, file, { upsert:false });
-
-    if (uploadError) {
-      showMessage("product-message", "Erro ao carregar fotografia: " + uploadError.message);
-      return;
-    }
-
-    const { data: publicData } = supabaseClient.storage
-      .from("oi-madame-products")
-      .getPublicUrl(filePath);
-
-    imageUrl = publicData.publicUrl;
-  }
-
-  const { error } = await supabaseClient.from("products").insert({
-    name,
-    description,
-    category_id: categoryId,
-    price,
-    stock,
-    image_url: imageUrl,
-    active: true,
-    featured
-  });
-
-  if (error) {
-    showMessage("product-message", "Erro ao guardar produto: " + error.message);
-    return;
-  }
-
-  document.getElementById("product-form").reset();
-  showMessage("product-message", "Produto guardado com sucesso.");
-  await loadProducts();
-  await loadDashboard();
+$("variant-form").addEventListener("submit",async e=>{
+e.preventDefault();
+hideMessage("variant-message");
+const product_id=$("variant-product").value;
+const size=$("variant-size").value.trim()||null;
+const color=$("variant-color").value.trim()||null;
+const price=$("variant-price").value===""?null:Number($("variant-price").value);
+if(!product_id){showMessage("variant-message","Escolha um produto.");return}
+if(size===null&&color===null){showMessage("variant-message","Indique pelo menos um tamanho ou uma cor.");return}
+const variant_name=[size,color].filter(Boolean).join(" / ");
+const {error}=await supabaseClient.from("product_variants").insert({product_id,size,color,variant_name,price,stock:0,active:true});
+if(error){showMessage("variant-message","Erro: "+error.message);return}
+$("variant-form").reset();
+showMessage("variant-message","Variante guardada com stock zero. Registe a entrada no separador de stock.");
+await loadVariants();
 });
 
-async function toggleProduct(id, active) {
-  if (!confirm(active ? "Ativar este produto?" : "Desativar este produto?")) return;
-
-  const { error } = await supabaseClient
-    .from("products")
-    .update({active})
-    .eq("id", id);
-
-  if (error) {
-    alert("Não foi possível atualizar: " + error.message);
-    return;
-  }
-
-  await loadProducts();
+async function toggleVariant(id,active){
+const {error}=await supabaseClient.from("product_variants").update({active}).eq("id",id);
+if(error){alert("Erro: "+error.message);return}
+await loadVariants();
 }
 
-async function loadOrders() {
-  const body = document.getElementById("orders-list");
-  body.innerHTML = '<tr><td colspan="6">A carregar encomendas...</td></tr>';
-
-  const { data, error } = await supabaseClient
-    .from("orders")
-    .select("id,order_reference,customer_name,customer_phone,total,payment_status,order_status,payment_method,created_at")
-    .order("created_at", {ascending:false})
-    .limit(100);
-
-  if (error) {
-    body.innerHTML = `<tr><td colspan="6">Erro: ${escapeHTML(error.message)}</td></tr>`;
-    return;
-  }
-
-  if (!data || !data.length) {
-    body.innerHTML = '<tr><td colspan="6">Ainda não existem encomendas.</td></tr>';
-    return;
-  }
-
-  body.innerHTML = data.map(order => `
-    <tr>
-      <td>${escapeHTML(order.order_reference || order.id)}</td>
-      <td>${escapeHTML(order.customer_name)}<br>${escapeHTML(order.customer_phone)}</td>
-      <td>${money(order.total)}</td>
-      <td>${escapeHTML(order.payment_status)}<br><span class="muted">${escapeHTML(order.payment_method || "")}</span></td>
-      <td>${escapeHTML(order.order_status)}</td>
-      <td>
-        ${order.payment_status !== "Pago"
-          ? `<button class="primary" onclick="confirmPayment('${order.id}')">Confirmar pagamento</button>`
-          : `<span class="muted">Pagamento confirmado</span>`}
-      </td>
-    </tr>
-  `).join("");
+function updateStockVariantOptions(){
+const pid=$("stock-product").value;
+const list=adminVariants.filter(v=>v.product_id===pid&&v.active);
+$("stock-variant").innerHTML='<option value="">Produto sem variante</option>'+list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
 }
 
-async function confirmPayment(orderId) {
-  if (!confirm("Confirmas que recebeste o pagamento desta encomenda? Esta ação atualiza o stock.")) return;
+$("stock-product").addEventListener("change",updateStockVariantOptions);
 
-  const { error } = await supabaseClient.rpc("confirm_order_payment", {
-    p_order_id: orderId
-  });
-
-  if (error) {
-    showMessage("orders-message", "Não foi possível confirmar: " + error.message);
-    return;
-  }
-
-  showMessage("orders-message", "Pagamento confirmado e stock atualizado.");
-  await loadOrders();
-  await loadDashboard();
+async function loadSuppliers(){
+const {data,error}=await supabaseClient.from("suppliers").select("id,name,phone,email,address,notes,active").order("name");
+if(error){$("suppliers-list").textContent="Erro: "+error.message;return}
+adminSuppliers=data||[];
+$("suppliers-list").innerHTML=adminSuppliers.length
+?adminSuppliers.map(s=>`<div class="product-row"><div style="flex:1"><strong>${esc(s.name)}</strong><div class="muted">${esc(s.phone||"")} ${esc(s.email||"")}</div><div class="muted">${s.active?"Activo":"Inactivo"}</div></div><button class="secondary small" onclick="toggleSupplier('${s.id}',${!s.active})">${s.active?"Desactivar":"Activar"}</button></div>`).join("")
+:'<p class="muted">Ainda não existem fornecedores.</p>';
+$("stock-supplier").innerHTML='<option value="">Não especificado</option>'+adminSuppliers.filter(s=>s.active).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
 }
 
-document.getElementById("expense-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  hideMessage("expense-message");
-
-  const args = {
-    p_description: document.getElementById("expense-description").value.trim(),
-    p_category: document.getElementById("expense-category").value,
-    p_amount: Number(document.getElementById("expense-amount").value),
-    p_expense_date: document.getElementById("expense-date").value,
-    p_payment_method: document.getElementById("expense-payment").value || null,
-    p_notes: document.getElementById("expense-notes").value.trim() || null
-  };
-
-  const { error } = await supabaseClient.rpc("register_expense", args);
-
-  if (error) {
-    showMessage("expense-message", "Erro ao registar despesa: " + error.message);
-    return;
-  }
-
-  document.getElementById("expense-form").reset();
-  showMessage("expense-message", "Despesa registada com sucesso.");
+$("supplier-form").addEventListener("submit",async e=>{
+e.preventDefault();
+const values={
+name:$("supplier-name").value.trim(),
+phone:$("supplier-phone").value.trim()||null,
+email:$("supplier-email").value.trim()||null,
+address:$("supplier-address").value.trim()||null,
+notes:$("supplier-notes").value.trim()||null
+};
+const {error}=await supabaseClient.from("suppliers").insert(values);
+if(error){showMessage("supplier-message","Erro: "+error.message);return}
+$("supplier-form").reset();
+showMessage("supplier-message","Fornecedor guardado.");
+await loadSuppliers();
+await loadDashboard();
 });
 
-async function loadReport() {
-
-  hideMessage("report-message");
-
-  const start = document.getElementById("report-start").value;
-  const end = document.getElementById("report-end").value;
-
-  if (!start || !end || start > end) {
-    showMessage("report-message", "Escolha um intervalo de datas válido.");
-    return;
-  }
-
-  const { data, error } = await supabaseClient.rpc("get_financial_report", {
-    p_start_date: start,
-    p_end_date: end
-  });
-
-  if (error) {
-    showMessage("report-message", "Erro ao consultar relatório: " + error.message);
-    return;
-  }
-
-  const report = data || {};
-
-  const fields = [
-    ["Vendas recebidas", report.sales_total, true],
-    ["Encomendas pagas", report.paid_orders, false],
-    ["Artigos vendidos", report.items_sold, false],
-    ["Custo de aquisição", report.acquisition_cost, true],
-    ["Despesas", report.expenses_total, true],
-    ["Lucro bruto", report.gross_profit, true],
-    ["Lucro líquido", report.net_profit, true]
-  ];
-
-  document.getElementById("report-results").innerHTML =
-    fields.map(([label, value, isMoney]) => `
-      <div class="stat">
-        ${label}
-        <strong>
-          ${value === null || value === undefined
-            ? "Por apurar"
-            : isMoney ? money(value) : value}
-        </strong>
-      </div>
-    `).join("") + `
-      <div class="stat">
-        Situação do relatório
-        <strong style="font-size:15px">
-          ${escapeHTML(report.profit_status || "Disponível")}
-        </strong>
-      </div>
-    `;
+async function toggleSupplier(id,active){
+const {error}=await supabaseClient.from("suppliers").update({active}).eq("id",id);
+if(error){alert("Erro: "+error.message);return}
+await loadSuppliers();
 }
 
-supabaseClient.auth.onAuthStateChange(() => {
-  setTimeout(checkAdmin, 0);
+$("stock-form").addEventListener("submit",async e=>{
+e.preventDefault();
+hideMessage("stock-message");
+const product=$("stock-product").value;
+const variant=$("stock-variant").value||null;
+const quantity=Number($("stock-quantity").value);
+const cost=Number($("stock-cost").value);
+const date=$("stock-date").value;
+if(!product||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(cost)||cost<0||!date){
+showMessage("stock-message","Preencha correctamente produto, quantidade, custo e data.");
+return;
+}
+const args={
+p_product_id:product,
+p_quantity:quantity,
+p_unit_cost:cost,
+p_variant_id:variant,
+p_supplier_id:$("stock-supplier").value||null,
+p_supplier:null,
+p_entry_date:new Date(date+"T12:00:00").toISOString(),
+p_notes:$("stock-notes").value.trim()||null
+};
+const {error}=await supabaseClient.rpc("register_stock_entry",args);
+if(error){showMessage("stock-message","Erro ao registar entrada: "+error.message);return}
+$("stock-form").reset();
+$("stock-date").value=new Date().toISOString().slice(0,10);
+showMessage("stock-message","Entrada registada e stock actualizado com sucesso.");
+await loadProducts();
+await loadVariants();
+await loadMovements();
 });
 
-checkAdmin();
+async function loadMovements(){
+const {data,error}=await supabaseClient.from("stock_movements").select("id,product_id,variant_id,movement_type,quantity,previous_stock,new_stock,unit_cost,created_at").order("created_at",{ascending:false}).limit(100);
+if(error){$("movements-list").innerHTML=`<tr><td colspan="7">Erro: ${esc(error.message)}</td></tr>`;return}
+const pnames=Object.fromEntries(adminProducts.map(p=>[p.id,p.name]));
+const vnames=Object.fromEntries(adminVariants.map(v=>[v.id,[v.size,v.color].filter(Boolean).join(" / ")]));
+$("movements-list").innerHTML=data?.length
+?data.map(m=>`<tr><td>${dateLocal(m.created_at)}</td><td>${esc(pnames[m.product_id]||"Produto")}${m.variant_id?"<br>"+esc(vnames[m.variant_id]||"Variante"):""}</td><td>${esc(m.movement_type)}</td><td>${m.quantity}</td><td>${m.previous_stock??"—"}</td><td>${m.new_stock??"—"}</td><td>${m.unit_cost==null?"—":money(m.unit_cost)}</td></tr>`).join("")
+:'<tr><td colspan="7">Ainda não existem movimentos.</td></tr>';
+}
+
+async function loadOrders(){
+const body=$("orders-list");
+body.innerHTML='<tr><td colspan="7">A carregar...</td></tr>';
+const {data,error}=await supabaseClient.from("orders").select("id,order_reference,customer_name,customer_phone,total,payment_status,order_status,payment_method,created_at").order("created_at",{ascending:false}).limit(100);
+if(error){body.innerHTML=`<tr><td colspan="7">Erro: ${esc(error.message)}</td></tr>`;return}
+if(!data?.length){body.innerHTML='<tr><td colspan="7">Ainda não existem encomendas.</td></tr>';return}
+const ids=data.map(o=>o.id);
+const {data:items,error:itemError}=await supabaseClient.from("order_items").select("order_id,product_name,quantity,variant_size,variant_color").in("order_id",ids);
+if(itemError)console.warn(itemError);
+const grouped={};
+(items||[]).forEach(i=>(grouped[i.order_id]??=[]).push(i));
+body.innerHTML=data.map(o=>{
+const lines=(grouped[o.id]||[]).map(i=>`${esc(i.product_name)} × ${i.quantity}${i.variant_size||i.variant_color?" ("+esc([i.variant_size,i.variant_color].filter(Boolean).join(" / "))+")":""}`).join("<br>")||"—";
+return `<tr><td>${esc(o.order_reference||o.id)}</td><td>${esc(o.customer_name)}<br>${esc(o.customer_phone)}</td><td>${lines}</td><td>${money(o.total)}</td><td>${esc(o.payment_status)}<br><span class="muted">${esc(o.payment_method||"")}</span></td><td>${esc(o.order_status)}</td><td>${o.payment_status!=="Pago"?`<button class="primary small" onclick="confirmPayment('${o.id}')">Confirmar pagamento</button>`:"<span class='muted'>Pago</span>"}</td></tr>`;
+}).join("");
+}
+
+async function confirmPayment(id){
+if(!confirm("Confirmas que recebeste o pagamento? Esta acção actualiza o stock."))return;
+const {error}=await supabaseClient.rpc("confirm_order_payment",{p_order_id:id});
+if(error){showMessage("orders-message","Não foi possível confirmar: "+error.message);return}
+showMessage("orders-message","Pagamento confirmado e stock actualizado.");
+await loadOrders();
+await loadDashboard();
+}
+
+$("expense-form").addEventListener("submit",async e=>{
+e.preventDefault();
+const args={
+p_description:$("expense-description").value.trim(),
+p_category:$("expense-category").value,
+p_amount:Number($("expense-amount").value),
+p_expense_date:$("expense-date").value,
+p_payment_method:$("expense-payment").value||null,
+p_notes:$("expense-notes").value.trim()||null
+};
+const {error}=await supabaseClient.rpc("register_expense",args);
+if(error){showMessage("expense-message","Erro: "+error.message);return}
+$("expense-form").reset();
+showMessage("expense-message","Despesa registada com sucesso.");
+});
+
+function setReportPeriod(period){
+const now=new Date(),end=new Date(now),start=new Date(now);
+if(period==="week"){const day=(now.getDay()+6)%7;start.setDate(now.getDate()-day)}
+if(period==="month")start.setDate(1);
+if(period==="year"){start.setMonth(0,1)}
+const fmt=d=>{const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,10)};
+$("report-start").value=fmt(start);
+$("report-end").value=fmt(end);
+}
+
+async function loadReport(){
+hideMessage("report-message");
+const start=$("report-start").value,end=$("report-end").value;
+if(!start||!end||start>end){showMessage("report-message","Escolha um intervalo de datas válido.");return}
+const {data,error}=await supabaseClient.rpc("get_financial_report",{p_start_date:start,p_end_date:end});
+if(error){showMessage("report-message","Erro ao consultar relatório: "+error.message);return}
+const r=data||{};
+const fields=[
+["Vendas recebidas",r.sales_total,true],
+["Encomendas pagas",r.paid_orders,false],
+["Artigos vendidos",r.items_sold,false],
+["Custo de aquisição",r.acquisition_cost,true],
+["Artigos sem custo registado",r.items_without_cost,false],
+["Despesas",r.expenses_total,true],
+["Lucro bruto",r.gross_profit,true],
+["Lucro líquido",r.net_profit,true]
+];
+$("report-results").innerHTML=fields.map(([l,v,m])=>`<div class="stat">${l}<strong>${v==null?"Por apurar":m?money(v):v}</strong></div>`).join("")+`<div class="stat">Situação<strong style="font-size:15px">${esc(r.profit_status||"Disponível")}</strong></div>`;
+}
+
+$("stock-date").value=new Date().toISOString().slice(0,10);
+checkAdmin().catch(err=>showMessage("login-message","Erro ao verificar a sessão: "+(err?.message||String(err))));
 </script>
 </body>
 </html>
+
+
+
+  
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
