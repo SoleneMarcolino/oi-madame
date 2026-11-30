@@ -203,7 +203,18 @@
       background: white;
     }
 
-    .add-button {
+    .variant-group { margin: 12px 0; }
+    .variant-label { display:block; font-size:12px; color:var(--muted); margin-bottom:8px; }
+    .color-options, .size-options { display:flex; flex-wrap:wrap; gap:9px; }
+    .color-choice { width:30px; height:30px; border-radius:50%; border:2px solid #ddd; position:relative; padding:0; }
+    .color-choice.selected { outline:2px solid var(--primary); outline-offset:3px; border-color:#fff; }
+    .color-choice:disabled { opacity:.3; cursor:not-allowed; }
+    .color-choice:disabled::after { content:""; position:absolute; width:36px; height:2px; background:#a33; top:12px; left:-5px; transform:rotate(-45deg); }
+    .size-choice { min-width:38px; padding:9px 11px; border:1px solid var(--border); background:#fff; border-radius:4px; font-size:13px; }
+    .size-choice.selected { background:var(--primary); color:#fff; border-color:var(--primary); }
+    .size-choice:disabled { opacity:.35; text-decoration:line-through; cursor:not-allowed; }
+    .variant-hint { min-height:17px; font-size:12px; color:var(--muted); margin:7px 0; }
+\n    .add-button {
       width: 100%;
       padding: 11px;
       background: var(--primary);
@@ -437,78 +448,123 @@
     renderProducts();
   }
 
+  const selectedVariants = {};
+
+  const colorPalette = {
+    "preto":"#211f20","black":"#211f20",
+    "chocolate":"#542c24","castanho":"#7a4935","marrom":"#70452f",
+    "bordô":"#762c3d","bordo":"#762c3d","vinho":"#762c3d",
+    "azul-marinho":"#172d49","azul marinho":"#172d49",
+    "bege":"#d8c2a5","creme":"#f2e9d9","branco":"#ffffff",
+    "verde-oliva":"#737653","verde oliva":"#737653",
+    "rosa antigo":"#c98f91","rosa":"#d99aa8","vermelho":"#b32635",
+    "cinzento":"#888888","cinza":"#888888"
+  };
+
+  function colorValue(name) {
+    const key = String(name || "").trim().toLowerCase();
+    return colorPalette[key] || key;
+  }
+
   function renderProducts() {
     const container = document.getElementById("products");
-    const search = document.getElementById("search").value
-      .trim()
-      .toLowerCase();
-
+    const search = document.getElementById("search").value.trim().toLowerCase();
     const filtered = allProducts.filter(product => {
-      const matchesCategory =
-        selectedCategory === "todos" ||
-        product.category_id === selectedCategory;
-
-      const matchesSearch =
-        product.name.toLowerCase().includes(search) ||
+      const matchesCategory = selectedCategory === "todos" || product.category_id === selectedCategory;
+      const matchesSearch = product.name.toLowerCase().includes(search) ||
         (product.description || "").toLowerCase().includes(search);
-
       return matchesCategory && matchesSearch;
     });
 
     container.innerHTML = "";
-
     if (!filtered.length) {
-      container.innerHTML =
-        '<div class="empty">Não encontrámos produtos nesta pesquisa.</div>';
+      container.innerHTML = '<div class="empty">Não encontrámos produtos nesta pesquisa.</div>';
       return;
     }
 
     filtered.forEach(product => {
-      const variants = allVariants.filter(
-        variant => variant.product_id === product.id
-      );
-
+      const variants = allVariants.filter(v => v.product_id === product.id);
+      const colors = [...new Set(variants.map(v => v.color).filter(Boolean))];
+      const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
       const hasVariants = variants.length > 0;
       const availableStock = hasVariants
-        ? variants.reduce((sum, variant) => sum + Number(variant.stock || 0), 0)
+        ? variants.reduce((sum, v) => sum + Number(v.stock || 0), 0)
         : Number(product.stock || 0);
 
-      const card = document.createElement("article");
-      card.className = "product";
+      if (!selectedVariants[product.id]) selectedVariants[product.id] = { color: "", size: "" };
+      const selected = selectedVariants[product.id];
 
+      // Se só existir uma opção de uma dimensão, selecciona-a automaticamente.
+      if (colors.length === 1 && !selected.color) selected.color = colors[0];
+      if (sizes.length === 1 && !selected.size) selected.size = sizes[0];
+
+      const matching = variants.filter(v =>
+        (!selected.color || v.color === selected.color) &&
+        (!selected.size || v.size === selected.size)
+      );
+      const chosen = matching.length === 1 ? matching[0] : null;
       const image = product.image_url
         ? `<img class="product-image" src="${escapeHTML(product.image_url)}" alt="${escapeHTML(product.name)}" loading="lazy">`
         : `<div class="no-image">Oi Madame</div>`;
 
-      let variantHTML = "";
+      const colorHTML = colors.length ? `
+        <div class="variant-group">
+          <span class="variant-label">Escolha a cor</span>
+          <div class="color-options">
+            ${colors.map(c => {
+              const colorHasStock = variants.some(v => v.color === c && Number(v.stock) > 0);
+              return `<button type="button" class="color-choice ${selected.color === c ? "selected" : ""}"
+                style="background:${escapeHTML(colorValue(c))}" title="${escapeHTML(c)}" aria-label="${escapeHTML(c)}"
+                data-kind="color" data-value="${escapeHTML(c)}" ${colorHasStock ? "" : "disabled"}></button>`;
+            }).join("")}
+          </div>
+          <div class="variant-hint">${selected.color ? escapeHTML(selected.color) : "Nenhuma cor seleccionada"}</div>
+        </div>` : "";
 
-      if (hasVariants) {
-        variantHTML = `
-          <select class="variant-select" id="variant-${product.id}">
-            <option value="">Escolher tamanho / cor</option>
-            ${variants.map(variant => `
-              <option value="${variant.id}" ${Number(variant.stock) <= 0 ? "disabled" : ""}>
-                ${escapeHTML(variant.variant_name || [variant.size, variant.color].filter(Boolean).join(" / ") || "Variante")}
-                — ${Number(variant.stock) > 0 ? "Disponível" : "Esgotado"}
-              </option>
-            `).join("")}
-          </select>
-        `;
-      }
+      const sizeHTML = sizes.length ? `
+        <div class="variant-group">
+          <span class="variant-label">Escolha o tamanho</span>
+          <div class="size-options">
+            ${sizes.map(sz => {
+              const sizeHasStock = variants.some(v =>
+                v.size === sz && (!selected.color || v.color === selected.color) && Number(v.stock) > 0
+              );
+              return `<button type="button" class="size-choice ${selected.size === sz ? "selected" : ""}"
+                data-kind="size" data-value="${escapeHTML(sz)}" ${sizeHasStock ? "" : "disabled"}>${escapeHTML(sz)}</button>`;
+            }).join("")}
+          </div>
+        </div>` : "";
 
+      let variantPrice = product.price;
+      if (chosen && chosen.price != null) variantPrice = chosen.price;
+      const canAdd = hasVariants
+        ? !!chosen && Number(chosen.stock) > 0
+        : Number(product.stock) > 0;
+
+      const card = document.createElement("article");
+      card.className = "product";
       card.innerHTML = `
         ${image}
         <div class="product-info">
           <h3>${escapeHTML(product.name)}</h3>
-          <div class="price">${formatPrice(product.price)}</div>
-          ${variantHTML}
-          ${availableStock > 0
-            ? `<button class="add-button" onclick="addToCart('${product.id}')">Adicionar ao carrinho</button>`
-            : `<p class="sold-out">ESGOTADO</p>`
-          }
-        </div>
-      `;
+          <div class="price" id="price-${product.id}">${formatPrice(variantPrice)}</div>
+          ${colorHTML}
+          ${sizeHTML}
+          ${hasVariants && !chosen ? '<p class="variant-hint">Seleccione uma combinação disponível.</p>' : ""}
+          ${hasVariants && chosen && Number(chosen.stock) <= 0 ? '<p class="sold-out">ESGOTADO</p>' : ""}
+          ${!hasVariants && Number(product.stock) <= 0 ? '<p class="sold-out">ESGOTADO</p>' : ""}
+          <button class="add-button" type="button" ${canAdd ? "" : "disabled"}>${canAdd ? "Adicionar ao carrinho" : "Escolher opção"}</button>
+        </div>`;
 
+      card.querySelectorAll("[data-kind]").forEach(button => {
+        button.addEventListener("click", () => {
+          selectedVariants[product.id][button.dataset.kind] = button.dataset.value;
+          if (button.dataset.kind === "color") selectedVariants[product.id].size = "";
+          renderProducts();
+        });
+      });
+      const addButton = card.querySelector(".add-button");
+      addButton.addEventListener("click", () => addToCart(product.id));
       container.appendChild(card);
     });
   }
@@ -526,26 +582,22 @@
   function addToCart(productId) {
     const product = allProducts.find(item => item.id === productId);
     if (!product) return;
-
-    const variants = allVariants.filter(
-      variant => variant.product_id === productId
-    );
-
+    const variants = allVariants.filter(v => v.product_id === productId);
     let variant = null;
 
     if (variants.length) {
-      const select = document.getElementById("variant-" + productId);
-      const variantId = select ? select.value : "";
-
-      if (!variantId) {
-        alert("Escolha o tamanho ou a cor antes de adicionar.");
+      const selected = selectedVariants[productId] || {};
+      const matches = variants.filter(v =>
+        (!selected.color || v.color === selected.color) &&
+        (!selected.size || v.size === selected.size)
+      );
+      if (matches.length !== 1) {
+        alert("Escolha uma combinação de cor e tamanho disponível.");
         return;
       }
-
-      variant = variants.find(item => item.id === variantId);
-
-      if (!variant || Number(variant.stock) <= 0) {
-        alert("Esta variante está esgotada.");
+      variant = matches[0];
+      if (Number(variant.stock) <= 0) {
+        alert("Esta combinação está esgotada.");
         return;
       }
     } else if (Number(product.stock) <= 0) {
@@ -555,7 +607,6 @@
 
     const key = productId + (variant ? "-" + variant.id : "");
     const existing = cart.find(item => item.key === key);
-
     const stock = variant ? Number(variant.stock) : Number(product.stock);
 
     if (existing) {
@@ -571,14 +622,15 @@
         variant_id: variant ? variant.id : null,
         name: product.name,
         variant_name: variant
-          ? (variant.variant_name || [variant.size, variant.color].filter(Boolean).join(" / "))
+          ? (variant.variant_name || [variant.color, variant.size].filter(Boolean).join(" / "))
           : "",
+        color: variant ? variant.color : null,
+        size: variant ? variant.size : null,
         price: Number(variant && variant.price != null ? variant.price : product.price),
         quantity: 1,
         stock
       });
     }
-
     renderCart();
     alert("Produto adicionado ao carrinho!");
   }
