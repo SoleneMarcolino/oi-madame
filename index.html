@@ -1,0 +1,632 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#ffffff">
+  <title>Oi Madame | Moda e estilo</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    :root {
+      --primary: #252525;
+      --accent: #b88b72;
+      --background: #fff;
+      --soft: #f7f4f1;
+      --text: #292929;
+      --muted: #777;
+      --border: #e9e5e1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: var(--text);
+      background: var(--background);
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar {
+      max-width: 1200px;
+      margin: auto;
+      padding: 17px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+    }
+
+    .brand {
+      font-family: Georgia, serif;
+      font-size: 27px;
+      font-weight: bold;
+      letter-spacing: 1px;
+    }
+
+    .brand span {
+      color: var(--accent);
+    }
+
+    .cart-button {
+      border: 0;
+      background: var(--primary);
+      color: white;
+      padding: 11px 16px;
+      border-radius: 4px;
+    }
+
+    .hero {
+      background: var(--soft);
+      padding: 65px 20px;
+      text-align: center;
+    }
+
+    .hero small {
+      color: var(--accent);
+      letter-spacing: 3px;
+      font-weight: bold;
+    }
+
+    .hero h1 {
+      font-family: Georgia, serif;
+      font-size: clamp(30px, 6vw, 52px);
+      margin: 17px 0 12px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .hero button, .primary-button {
+      background: var(--primary);
+      color: white;
+      border: 0;
+      padding: 13px 22px;
+      margin-top: 14px;
+      border-radius: 4px;
+    }
+
+    main {
+      max-width: 1200px;
+      margin: auto;
+      padding: 30px 18px 70px;
+    }
+
+    .section-title {
+      font-family: Georgia, serif;
+      font-size: 28px;
+      margin: 15px 0 20px;
+    }
+
+    .search {
+      width: 100%;
+      max-width: 450px;
+      padding: 13px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin-bottom: 18px;
+    }
+
+    .categories {
+      display: flex;
+      gap: 9px;
+      overflow-x: auto;
+      padding-bottom: 15px;
+    }
+
+    .category-button {
+      white-space: nowrap;
+      padding: 10px 16px;
+      background: white;
+      border: 1px solid var(--border);
+      border-radius: 30px;
+    }
+
+    .category-button.active {
+      background: var(--primary);
+      color: white;
+      border-color: var(--primary);
+    }
+
+    .products {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .product {
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      overflow: hidden;
+      background: white;
+    }
+
+    .product-image {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      object-fit: cover;
+      background: var(--soft);
+      display: block;
+    }
+
+    .no-image {
+      aspect-ratio: 3 / 4;
+      background: var(--soft);
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-family: Georgia, serif;
+      font-size: 18px;
+    }
+
+    .product-info {
+      padding: 12px;
+    }
+
+    .product-info h3 {
+      font-size: 15px;
+      margin: 0 0 8px;
+    }
+
+    .price {
+      font-weight: bold;
+      color: var(--accent);
+      margin: 8px 0;
+    }
+
+    .variant-select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      margin: 7px 0;
+      background: white;
+    }
+
+    .add-button {
+      width: 100%;
+      padding: 11px;
+      background: var(--primary);
+      color: white;
+      border: 0;
+      border-radius: 4px;
+      margin-top: 5px;
+    }
+
+    .add-button:disabled {
+      background: #aaa;
+      cursor: not-allowed;
+    }
+
+    .sold-out {
+      color: #a33;
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    .empty {
+      padding: 30px 15px;
+      text-align: center;
+      color: var(--muted);
+      background: var(--soft);
+      border-radius: 5px;
+      grid-column: 1 / -1;
+    }
+
+    .cart-panel {
+      margin-top: 45px;
+      padding: 22px;
+      background: var(--soft);
+      border-radius: 5px;
+    }
+
+    .cart-item {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cart-item button {
+      border: 0;
+      background: transparent;
+      color: #a33;
+    }
+
+    .cart-total {
+      font-size: 20px;
+      font-weight: bold;
+      text-align: right;
+      margin-top: 18px;
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px 15px;
+      background: var(--primary);
+      color: white;
+      font-size: 13px;
+      line-height: 1.8;
+    }
+
+    @media (min-width: 650px) {
+      .products {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+      }
+    }
+
+    @media (min-width: 950px) {
+      .products {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="topbar">
+    <div class="brand">Oi <span>Madame</span></div>
+    <button class="cart-button" onclick="irParaCarrinho()">
+      Carrinho (<span id="cart-count">0</span>)
+    </button>
+  </div>
+</header>
+
+<section class="hero">
+  <small>OI MADAME</small>
+  <h1>O seu estilo, a sua escolha.</h1>
+  <p>Descubra peças especiais para completar o seu estilo.</p>
+  <button onclick="document.getElementById('catalogo').scrollIntoView({behavior:'smooth'})">
+    Explorar produtos
+  </button>
+</section>
+
+<main>
+  <section id="catalogo">
+    <h2 class="section-title">A nossa coleção</h2>
+
+    <input
+      class="search"
+      id="search"
+      type="search"
+      placeholder="Pesquisar produtos..."
+      oninput="renderProducts()"
+    >
+
+    <div class="categories" id="categories">
+      <button class="category-button active" onclick="filterCategory('todos', this)">
+        Todos
+      </button>
+    </div>
+
+    <div class="products" id="products">
+      <div class="empty">A carregar produtos...</div>
+    </div>
+  </section>
+
+  <section class="cart-panel" id="carrinho">
+    <h2 class="section-title">O meu carrinho</h2>
+    <div id="cart-items">
+      <p>O seu carrinho está vazio.</p>
+    </div>
+    <div class="cart-total">
+      Total: <span id="cart-total">0 Kz</span>
+    </div>
+    <p style="font-size:13px;color:#777;text-align:right">
+      Os custos de entrega serão confirmados antes da finalização.
+    </p>
+  </section>
+</main>
+
+<footer>
+  <strong>Oi Madame</strong><br>
+  Moda, elegância e estilo.<br>
+  Centralidade da Praia Amélia, Bloco I-188 — Namibe, Angola.
+</footer>
+
+<script>
+  // Ligação ao projeto Supabase
+  const SUPABASE_URL = "https://ucebgzraprgvnneontlv.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_ptilDo4li782H-D2Fiigrw_BqPMAG1W";
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_KEY
+  );
+
+  let allProducts = [];
+  let allCategories = [];
+  let allVariants = [];
+  let selectedCategory = "todos";
+  let cart = [];
+
+  function formatPrice(value) {
+    return Number(value || 0).toLocaleString("pt-PT") + " Kz";
+  }
+
+  async function loadStore() {
+    const productsResult = await supabaseClient
+      .from("products")
+      .select("id,name,description,price,stock,image_url,category_id,active,featured")
+      .eq("active", true)
+      .order("created_at", { ascending: false });
+
+    if (productsResult.error) {
+      document.getElementById("products").innerHTML =
+        '<div class="empty">Não foi possível carregar os produtos. Tente novamente mais tarde.</div>';
+      console.error(productsResult.error);
+      return;
+    }
+
+    const categoriesResult = await supabaseClient
+      .from("categories")
+      .select("id,name,active")
+      .eq("active", true)
+      .order("name");
+
+    if (categoriesResult.error) {
+      console.error(categoriesResult.error);
+    }
+
+    const variantsResult = await supabaseClient
+      .from("product_variants")
+      .select("id,product_id,variant_name,size,color,price,stock,active")
+      .eq("active", true);
+
+    if (variantsResult.error) {
+      console.error(variantsResult.error);
+    }
+
+    allProducts = productsResult.data || [];
+    allCategories = categoriesResult.data || [];
+    allVariants = variantsResult.data || [];
+
+    renderCategories();
+    renderProducts();
+  }
+
+  function renderCategories() {
+    const container = document.getElementById("categories");
+
+    container.innerHTML = `
+      <button class="category-button ${selectedCategory === "todos" ? "active" : ""}"
+        onclick="filterCategory('todos', this)">Todos</button>
+    `;
+
+    allCategories.forEach(category => {
+      const button = document.createElement("button");
+      button.className = "category-button";
+      button.textContent = category.name;
+      button.onclick = () => filterCategory(category.id, button);
+      container.appendChild(button);
+    });
+  }
+
+  function filterCategory(categoryId, button) {
+    selectedCategory = categoryId;
+
+    document.querySelectorAll(".category-button").forEach(item => {
+      item.classList.remove("active");
+    });
+
+    button.classList.add("active");
+    renderProducts();
+  }
+
+  function renderProducts() {
+    const container = document.getElementById("products");
+    const search = document.getElementById("search").value
+      .trim()
+      .toLowerCase();
+
+    const filtered = allProducts.filter(product => {
+      const matchesCategory =
+        selectedCategory === "todos" ||
+        product.category_id === selectedCategory;
+
+      const matchesSearch =
+        product.name.toLowerCase().includes(search) ||
+        (product.description || "").toLowerCase().includes(search);
+
+      return matchesCategory && matchesSearch;
+    });
+
+    container.innerHTML = "";
+
+    if (!filtered.length) {
+      container.innerHTML =
+        '<div class="empty">Não encontrámos produtos nesta pesquisa.</div>';
+      return;
+    }
+
+    filtered.forEach(product => {
+      const variants = allVariants.filter(
+        variant => variant.product_id === product.id
+      );
+
+      const hasVariants = variants.length > 0;
+      const availableStock = hasVariants
+        ? variants.reduce((sum, variant) => sum + Number(variant.stock || 0), 0)
+        : Number(product.stock || 0);
+
+      const card = document.createElement("article");
+      card.className = "product";
+
+      const image = product.image_url
+        ? `<img class="product-image" src="${escapeHTML(product.image_url)}" alt="${escapeHTML(product.name)}" loading="lazy">`
+        : `<div class="no-image">Oi Madame</div>`;
+
+      let variantHTML = "";
+
+      if (hasVariants) {
+        variantHTML = `
+          <select class="variant-select" id="variant-${product.id}">
+            <option value="">Escolher tamanho / cor</option>
+            ${variants.map(variant => `
+              <option value="${variant.id}" ${Number(variant.stock) <= 0 ? "disabled" : ""}>
+                ${escapeHTML(variant.variant_name || [variant.size, variant.color].filter(Boolean).join(" / ") || "Variante")}
+                — ${Number(variant.stock) > 0 ? "Disponível" : "Esgotado"}
+              </option>
+            `).join("")}
+          </select>
+        `;
+      }
+
+      card.innerHTML = `
+        ${image}
+        <div class="product-info">
+          <h3>${escapeHTML(product.name)}</h3>
+          <div class="price">${formatPrice(product.price)}</div>
+          ${variantHTML}
+          ${availableStock > 0
+            ? `<button class="add-button" onclick="addToCart('${product.id}')">Adicionar ao carrinho</button>`
+            : `<p class="sold-out">ESGOTADO</p>`
+          }
+        </div>
+      `;
+
+      container.appendChild(card);
+    });
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "").replace(/[&<>"']/g, character => ({
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#039;"
+    })[character]);
+  }
+
+  function addToCart(productId) {
+    const product = allProducts.find(item => item.id === productId);
+    if (!product) return;
+
+    const variants = allVariants.filter(
+      variant => variant.product_id === productId
+    );
+
+    let variant = null;
+
+    if (variants.length) {
+      const select = document.getElementById("variant-" + productId);
+      const variantId = select ? select.value : "";
+
+      if (!variantId) {
+        alert("Escolha o tamanho ou a cor antes de adicionar.");
+        return;
+      }
+
+      variant = variants.find(item => item.id === variantId);
+
+      if (!variant || Number(variant.stock) <= 0) {
+        alert("Esta variante está esgotada.");
+        return;
+      }
+    } else if (Number(product.stock) <= 0) {
+      alert("Este produto está esgotado.");
+      return;
+    }
+
+    const key = productId + (variant ? "-" + variant.id : "");
+    const existing = cart.find(item => item.key === key);
+
+    const stock = variant ? Number(variant.stock) : Number(product.stock);
+
+    if (existing) {
+      if (existing.quantity >= stock) {
+        alert("Não há mais unidades disponíveis desta opção.");
+        return;
+      }
+      existing.quantity++;
+    } else {
+      cart.push({
+        key,
+        product_id: product.id,
+        variant_id: variant ? variant.id : null,
+        name: product.name,
+        variant_name: variant
+          ? (variant.variant_name || [variant.size, variant.color].filter(Boolean).join(" / "))
+          : "",
+        price: Number(variant && variant.price != null ? variant.price : product.price),
+        quantity: 1,
+        stock
+      });
+    }
+
+    renderCart();
+    alert("Produto adicionado ao carrinho!");
+  }
+
+  function renderCart() {
+    const container = document.getElementById("cart-items");
+    const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const total = cart.reduce(
+      (sum, item) => sum + item.price * item.quantity, 0
+    );
+
+    document.getElementById("cart-count").textContent = count;
+    document.getElementById("cart-total").textContent = formatPrice(total);
+
+    if (!cart.length) {
+      container.innerHTML = "<p>O seu carrinho está vazio.</p>";
+      return;
+    }
+
+    container.innerHTML = cart.map(item => `
+      <div class="cart-item">
+        <div>
+          <strong>${escapeHTML(item.name)}</strong>
+          ${item.variant_name ? `<div>${escapeHTML(item.variant_name)}</div>` : ""}
+          <div>${item.quantity} × ${formatPrice(item.price)}</div>
+        </div>
+        <div>
+          <strong>${formatPrice(item.price * item.quantity)}</strong><br>
+          <button onclick="removeFromCart('${item.key}')">Remover</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  function removeFromCart(key) {
+    cart = cart.filter(item => item.key !== key);
+    renderCart();
+  }
+
+  function irParaCarrinho() {
+    document.getElementById("carrinho").scrollIntoView({
+      behavior: "smooth"
+    });
+  }
+
+  loadStore();
+</script>
+
+</body>
+  </html>
+  
