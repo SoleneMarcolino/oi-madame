@@ -264,10 +264,27 @@ if(error){alert("Erro: "+error.message);return}
 await loadVariants();
 }
 
+
 function updateStockVariantOptions(){
-const pid=$("stock-product").value;
-const list=adminVariants.filter(v=>v.product_id===pid&&v.active);
-$("stock-variant").innerHTML='<option value="">Produto sem variante</option>'+list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
+  const pid=$("stock-product").value;
+  const allVariants=adminVariants.filter(v=>v.product_id===pid);
+  const list=allVariants.filter(v=>v.active);
+
+  if(allVariants.length===0){
+    $("stock-variant").innerHTML=
+      '<option value="">Produto sem variante</option>';
+    return;
+  }
+
+  if(list.length===0){
+    $("stock-variant").innerHTML=
+      '<option value="">Sem variantes activas</option>';
+    return;
+  }
+
+  $("stock-variant").innerHTML=
+    '<option value="">Escolher variante obrigatória</option>'+
+    list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
 }
 
 $("stock-product").addEventListener("change",updateStockVariantOptions);
