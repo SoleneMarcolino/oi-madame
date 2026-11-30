@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="pt">
 <head>
@@ -7,252 +6,164 @@
 <meta name="theme-color" content="#252525">
 <title>Administração | Oi Madame</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <style>
-:root {
-  --dark:#252525;
-  --accent:#b88b72;
-  --bg:#f7f5f2;
-  --white:#fff;
-  --border:#e8e3df;
-  --muted:#777;
-}
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#292929}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer}
-header{background:var(--dark);color:white;padding:18px}
-header h1{font-family:Georgia,serif;margin:0;font-size:23px}
-header p{margin:5px 0 0;color:#ddd;font-size:13px}
-main{max-width:1100px;margin:auto;padding:20px}
-.panel{background:white;padding:20px;border-radius:8px;margin-bottom:18px;border:1px solid var(--border)}
-h2{font-family:Georgia,serif;margin-top:0}
-h3{margin-top:0}
-input,select,textarea{width:100%;padding:12px;margin:6px 0 13px;border:1px solid var(--border);border-radius:5px;background:white}
+:root{--dark:#252525;--accent:#b88b72;--bg:#f7f5f2;--white:#fff;--border:#e8e3df;--muted:#777}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:var(--bg);color:#292929}
+button,input,select,textarea{font:inherit}button{cursor:pointer}header{background:var(--dark);color:white;padding:18px}
+header h1{font-family:Georgia,serif;margin:0;font-size:23px}header p{margin:5px 0 0;color:#ddd;font-size:13px}
+main{max-width:1150px;margin:auto;padding:20px}.panel{background:white;padding:20px;border-radius:8px;margin-bottom:18px;border:1px solid var(--border)}
+h2{font-family:Georgia,serif;margin-top:0}h3{margin-top:0}input,select,textarea{width:100%;padding:12px;margin:6px 0 13px;border:1px solid var(--border);border-radius:5px;background:white}
 button.primary{background:var(--dark);color:white;border:0;padding:12px 18px;border-radius:5px}
 button.secondary{background:#eee;color:#222;border:0;padding:10px 14px;border-radius:5px}
 button.danger{background:#a33;color:white;border:0;padding:9px 12px;border-radius:5px}
-.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:16px}
+button.small{padding:7px 10px;font-size:12px;margin:2px}.tabs{display:flex;gap:8px;overflow-x:auto;margin-bottom:16px}
 .tabs button{white-space:nowrap;border:1px solid var(--border);background:white;padding:11px 15px;border-radius:5px}
-.tabs button.active{background:var(--dark);color:white}
-.hidden{display:none!important}
+.tabs button.active{background:var(--dark);color:white}.hidden{display:none!important}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
-.stat{background:var(--bg);padding:16px;border-radius:6px}
-.stat strong{display:block;font-size:22px;margin-top:8px;color:var(--accent)}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--border);vertical-align:top}
-.table-wrap{overflow-x:auto}
-.message{padding:12px;background:#f3eee9;border-radius:5px;margin:10px 0;white-space:pre-wrap}
+.stat{background:var(--bg);padding:16px;border-radius:6px}.stat strong{display:block;font-size:20px;margin-top:8px;color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:11px 8px;border-bottom:1px solid var(--border);vertical-align:top}
+.table-wrap{overflow-x:auto}.message{padding:12px;background:#f3eee9;border-radius:5px;margin:10px 0;white-space:pre-wrap}
 .product-row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--border)}
-.product-row img{width:58px;height:65px;object-fit:cover;border-radius:4px}
-.muted{color:var(--muted);font-size:13px}
-label{font-size:13px;font-weight:bold}
+.product-row img{width:58px;height:65px;object-fit:cover;border-radius:4px}.muted{color:var(--muted);font-size:13px}
+label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:0 12px}
+.actions{display:flex;gap:5px;flex-wrap:wrap}.section-note{font-size:13px;color:#666;margin-top:-5px}
 @media(max-width:550px){main{padding:12px}.panel{padding:15px}header{padding:16px}}
 </style>
 </head>
-
 <body>
-<header>
-  <h1>Oi Madame</h1>
-  <p>Painel de administração</p>
-</header>
-
+<header><h1>Oi Madame</h1><p>Painel de administração</p></header>
 <main>
-  <section id="login-panel" class="panel">
-    <h2>Acesso à administração</h2>
-    <p class="muted">Entre com o email e a palavra-passe do administrador.</p>
-    <form id="login-form">
-      <label>Email</label>
-      <input id="login-email" type="email" required autocomplete="username">
-      <label>Palavra-passe</label>
-      <input id="login-password" type="password" required autocomplete="current-password">
-      <button class="primary" type="submit">Entrar</button>
-    </form>
-    <div id="login-message" class="message hidden"></div>
-  </section>
+<section id="login-panel" class="panel">
+<h2>Acesso à administração</h2><p class="muted">Entre com o email e a palavra-passe do administrador.</p>
+<form id="login-form"><label>Email</label><input id="login-email" type="email" required autocomplete="username">
+<label>Palavra-passe</label><input id="login-password" type="password" required autocomplete="current-password">
+<button class="primary" type="submit">Entrar</button></form><div id="login-message" class="message hidden"></div>
+</section>
+<section id="admin-area" class="hidden">
+<div class="panel"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+<div><h2 style="margin-bottom:5px">Painel geral</h2><span class="muted" id="admin-email"></span></div>
+<button class="secondary" onclick="logout()">Terminar sessão</button></div></div>
+<nav class="tabs">
+<button class="active" onclick="showTab('dashboard',this)">Resumo</button>
+<button onclick="showTab('products',this)">Produtos</button>
+<button onclick="showTab('variants',this)">Tamanhos e cores</button>
+<button onclick="showTab('stock',this)">Entradas e stock</button>
+<button onclick="showTab('suppliers',this)">Fornecedores</button>
+<button onclick="showTab('orders',this)">Encomendas</button>
+<button onclick="showTab('expenses',this)">Despesas</button>
+<button onclick="showTab('reports',this)">Relatórios</button>
+</nav>
+<section id="tab-dashboard" class="tab-content">
+<div class="grid">
+<div class="stat">Produtos<strong id="count-products">—</strong></div>
+<div class="stat">Encomendas<strong id="count-orders">—</strong></div>
+<div class="stat">Categorias<strong id="count-categories">—</strong></div>
+<div class="stat">Fornecedores<strong id="count-suppliers">—</strong></div>
+</div><div class="panel" style="margin-top:16px"><h3>Bem-vinda à administração</h3>
+<p class="muted">Registe primeiro os produtos. Depois crie as respectivas variantes e registe as entradas de mercadoria com o custo de aquisição.</p></div>
+</section>
 
-  <section id="admin-area" class="hidden">
-    <div class="panel">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div>
-          <h2 style="margin-bottom:5px">Painel geral</h2>
-          <span class="muted" id="admin-email"></span>
-        </div>
-        <button class="secondary" onclick="logout()">Terminar sessão</button>
-      </div>
-    </div>
+<section id="tab-products" class="tab-content hidden">
+<div class="panel"><h2 id="product-form-title">Adicionar produto</h2>
+<form id="product-form"><input type="hidden" id="product-id">
+<label>Nome do produto</label><input id="product-name" required>
+<label>Descrição</label><textarea id="product-description" rows="3"></textarea>
+<label>Categoria</label><select id="product-category"><option value="">Sem categoria</option></select>
+<div class="form-grid"><div><label>Preço de venda (Kz)</label><input id="product-price" type="number" min="0" step="0.01" required></div>
+<div><label>Fotografia (JPG, PNG ou WEBP; máximo 5 MB)</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"></div></div>
+<label style="display:flex;align-items:center;gap:8px;margin:8px 0 14px"><input id="product-featured" type="checkbox" style="width:auto;margin:0"> Destacar produto</label>
+<p class="section-note">O stock não é inserido neste formulário. Registe-o em “Entradas e stock” para manter os custos e relatórios correctos.</p>
+<div class="actions"><button class="primary" type="submit">Guardar produto</button><button class="secondary hidden" id="cancel-product-edit" type="button" onclick="resetProductForm()">Cancelar edição</button></div>
+</form><div id="product-message" class="message hidden"></div></div>
+<div class="panel"><h2>Produtos registados</h2><input id="product-search" placeholder="Pesquisar produto..." oninput="renderAdminProducts()">
+<div id="admin-products-list">A carregar...</div></div>
+</section>
 
-    <nav class="tabs">
-      <button class="active" onclick="showTab('dashboard',this)">Resumo</button>
-      <button onclick="showTab('products',this)">Produtos</button>
-      <button onclick="showTab('orders',this)">Encomendas</button>
-      <button onclick="showTab('expenses',this)">Despesas</button>
-      <button onclick="showTab('reports',this)">Relatórios</button>
-    </nav>
+<section id="tab-variants" class="tab-content hidden">
+<div class="panel"><h2>Adicionar tamanho ou cor</h2><p class="section-note">Cada combinação de tamanho e cor tem o seu próprio stock. O stock inicial da variante começa em zero.</p>
+<form id="variant-form"><div class="form-grid"><div><label>Produto</label><select id="variant-product" required></select></div>
+<div><label>Tamanho</label><input id="variant-size" placeholder="Ex.: S, M, 38, Único"></div>
+<div><label>Cor</label><input id="variant-color" placeholder="Ex.: Preto, Branco"></div>
+<div><label>Preço (Kz) — opcional</label><input id="variant-price" type="number" min="0" step="0.01" placeholder="Usar preço do produto"></div></div>
+<button class="primary" type="submit">Guardar variante</button></form><div id="variant-message" class="message hidden"></div></div>
+<div class="panel"><h2>Variantes registadas</h2><div id="variants-list">A carregar...</div></div>
+</section>
 
-    <section id="tab-dashboard" class="tab-content">
-      <div class="grid">
-        <div class="stat">Produtos<strong id="count-products">—</strong></div>
-        <div class="stat">Encomendas<strong id="count-orders">—</strong></div>
-        <div class="stat">Categorias<strong id="count-categories">—</strong></div>
-      </div>
-      <div class="panel" style="margin-top:16px">
-        <h3>Bem-vinda à administração</h3>
-        <p class="muted">Utilize os separadores para gerir a loja, acompanhar encomendas e consultar os resultados financeiros.</p>
-      </div>
-    </section>
+<section id="tab-stock" class="tab-content hidden">
+<div class="panel"><h2>Registar entrada de mercadoria</h2>
+<p class="section-note">Cada entrada aumenta o stock e regista o custo de aquisição para os relatórios.</p>
+<form id="stock-form"><div class="form-grid">
+<div><label>Produto</label><select id="stock-product" required></select></div>
+<div><label>Variante (se aplicável)</label><select id="stock-variant"><option value="">Produto sem variante</option></select></div>
+<div><label>Quantidade recebida</label><input id="stock-quantity" type="number" min="1" step="1" required></div>
+<div><label>Custo unitário de aquisição (Kz)</label><input id="stock-cost" type="number" min="0" step="0.01" required></div>
+<div><label>Fornecedor</label><select id="stock-supplier"><option value="">Não especificado</option></select></div>
+<div><label>Data de entrada</label><input id="stock-date" type="date" required></div>
+</div><label>Observações</label><textarea id="stock-notes" rows="2"></textarea>
+<button class="primary" type="submit">Registar entrada</button></form><div id="stock-message" class="message hidden"></div></div>
+<div class="panel"><h2>Histórico de movimentos de stock</h2><button class="secondary" onclick="loadMovements()">Actualizar histórico</button>
+<div class="table-wrap"><table><thead><tr><th>Data</th><th>Produto</th><th>Movimento</th><th>Quantidade</th><th>Stock anterior</th><th>Stock novo</th><th>Custo unitário</th></tr></thead><tbody id="movements-list"><tr><td colspan="7">A carregar...</td></tr></tbody></table></div></div>
+</section>
 
-    <section id="tab-products" class="tab-content hidden">
-      <div class="panel">
-        <h2>Adicionar produto</h2>
-        <form id="product-form">
-          <label>Nome do produto</label>
-          <input id="product-name" required>
-          <label>Descrição</label>
-          <textarea id="product-description" rows="3"></textarea>
-          <label>Categoria</label>
-          <select id="product-category">
-            <option value="">Sem categoria</option>
-          </select>
-          <label>Preço (Kz)</label>
-          <input id="product-price" type="number" min="0" step="0.01" required>
-          <label>Stock inicial</label>
-          <input id="product-stock" type="number" min="0" step="1" value="0" required>
-          <label>Fotografia do produto</label>
-          <input id="product-image" type="file" accept="image/jpeg,image/png,image/webp">
-          <label style="display:flex;align-items:center;gap:8px">
-            <input id="product-featured" type="checkbox" style="width:auto;margin:0">
-            Destacar produto
-          </label>
-          <button class="primary" type="submit">Guardar produto</button>
-        </form>
-        <div id="product-message" class="message hidden"></div>
-      </div>
+<section id="tab-suppliers" class="tab-content hidden">
+<div class="panel"><h2>Registar fornecedor</h2><form id="supplier-form">
+<div class="form-grid"><div><label>Nome</label><input id="supplier-name" required></div><div><label>Telefone</label><input id="supplier-phone"></div>
+<div><label>Email</label><input id="supplier-email" type="email"></div><div><label>Morada</label><input id="supplier-address"></div></div>
+<label>Observações</label><textarea id="supplier-notes" rows="2"></textarea><button class="primary" type="submit">Guardar fornecedor</button></form><div id="supplier-message" class="message hidden"></div></div>
+<div class="panel"><h2>Fornecedores registados</h2><div id="suppliers-list">A carregar...</div></div>
+</section>
 
-      <div class="panel">
-        <h2>Produtos registados</h2>
-        <input id="product-search" placeholder="Pesquisar produto..." oninput="renderAdminProducts()">
-        <div id="admin-products-list">A carregar...</div>
-      </div>
-    </section>
+<section id="tab-orders" class="tab-content hidden"><div class="panel"><h2>Encomendas</h2><button class="secondary" onclick="loadOrders()">Actualizar encomendas</button>
+<div id="orders-message" class="message hidden"></div><div class="table-wrap"><table><thead><tr><th>Referência</th><th>Cliente</th><th>Artigos</th><th>Total</th><th>Pagamento</th><th>Estado</th><th>Acção</th></tr></thead><tbody id="orders-list"><tr><td colspan="7">A carregar...</td></tr></tbody></table></div></div></section>
 
-    <section id="tab-orders" class="tab-content hidden">
-      <div class="panel">
-        <h2>Encomendas</h2>
-        <button class="secondary" onclick="loadOrders()">Atualizar encomendas</button>
-        <div id="orders-message" class="message hidden"></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Referência</th>
-                <th>Cliente</th>
-                <th>Total</th>
-                <th>Pagamento</th>
-                <th>Estado</th>
-                <th>Ação</th>
-              </tr>
-            </thead>
-            <tbody id="orders-list">
-              <tr><td colspan="6">A carregar...</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
+<section id="tab-expenses" class="tab-content hidden"><div class="panel"><h2>Registar despesa</h2>
+<form id="expense-form"><label>Descrição</label><input id="expense-description" required>
+<label>Categoria da despesa</label><select id="expense-category" required><option value="">Escolher categoria</option><option>Transporte</option><option>Publicidade</option><option>Embalagens</option><option>Comunicações</option><option>Aluguer</option><option>Outros</option></select>
+<div class="form-grid"><div><label>Valor (Kz)</label><input id="expense-amount" type="number" min="0.01" step="0.01" required></div><div><label>Data</label><input id="expense-date" type="date" required></div>
+<div><label>Forma de pagamento</label><select id="expense-payment"><option value="">Não especificada</option><option>Transferência Bancária</option><option>Multicaixa Express</option><option>PayPay</option><option>Dinheiro</option></select></div></div>
+<label>Observações</label><textarea id="expense-notes" rows="2"></textarea><button class="primary" type="submit">Registar despesa</button></form><div id="expense-message" class="message hidden"></div></div></section>
 
-    <section id="tab-expenses" class="tab-content hidden">
-      <div class="panel">
-        <h2>Registar despesa</h2>
-        <form id="expense-form">
-          <label>Descrição</label>
-          <input id="expense-description" required>
-          <label>Categoria da despesa</label>
-          <select id="expense-category" required>
-            <option value="">Escolher categoria</option>
-            <option>Transporte</option>
-            <option>Publicidade</option>
-            <option>Embalagens</option>
-            <option>Comunicações</option>
-            <option>Aluguer</option>
-            <option>Outros</option>
-          </select>
-          <label>Valor (Kz)</label>
-          <input id="expense-amount" type="number" min="0.01" step="0.01" required>
-          <label>Data da despesa</label>
-          <input id="expense-date" type="date" required>
-          <label>Forma de pagamento</label>
-          <select id="expense-payment">
-            <option value="">Não especificada</option>
-            <option>Transferência Bancária</option>
-            <option>Multicaixa Express</option>
-            <option>PayPay</option>
-            <option>Dinheiro</option>
-          </select>
-          <label>Observações</label>
-          <textarea id="expense-notes" rows="2"></textarea>
-          <button class="primary" type="submit">Registar despesa</button>
-        </form>
-        <div id="expense-message" class="message hidden"></div>
-      </div>
-    </section>
-
-    <section id="tab-reports" class="tab-content hidden">
-      <div class="panel">
-        <h2>Relatório financeiro</h2>
-        <p class="muted">Os resultados consideram a data de confirmação do pagamento.</p>
-        <label>Data inicial</label>
-        <input id="report-start" type="date">
-        <label>Data final</label>
-        <input id="report-end" type="date">
-        <button class="primary" onclick="loadReport()">Consultar relatório</button>
-        <div id="report-message" class="message hidden"></div>
-        <div id="report-results" class="grid" style="margin-top:15px"></div>
-      </div>
-    </section>
-  </section>
+<section id="tab-reports" class="tab-content hidden"><div class="panel"><h2>Relatório financeiro</h2><p class="muted">Os resultados consideram a data de confirmação do pagamento.</p>
+<div class="form-grid"><div><label>Data inicial</label><input id="report-start" type="date"></div><div><label>Data final</label><input id="report-end" type="date"></div></div>
+<div class="actions"><button class="secondary" onclick="setReportPeriod('today')">Hoje</button><button class="secondary" onclick="setReportPeriod('week')">Esta semana</button><button class="secondary" onclick="setReportPeriod('month')">Este mês</button><button class="secondary" onclick="setReportPeriod('year')">Este ano</button></div>
+<p><button class="primary" onclick="loadReport()">Consultar relatório</button></p><div id="report-message" class="message hidden"></div><div id="report-results" class="grid" style="margin-top:15px"></div></div></section>
+</section>
 </main>
-
 <script>
-const SUPABASE_URL = "https://ucebgzraprgvnneontlv.supabase.co";
-const SUPABASE_KEY = "sb_publishable_ptilDo4li782H-D2Fiigrw_BqPMAG1W";
-
-const supabaseClient = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-
-let adminProducts = [];
-let adminCategories = [];
-
-function showMessage(id, message) {
-  const element = document.getElementById(id);
-  element.textContent = message;
-  element.classList.remove("hidden");
-}
-
-function hideMessage(id) {
-  document.getElementById(id).classList.add("hidden");
-}
-
-function money(value) {
-  return Number(value || 0).toLocaleString("pt-PT") + " Kz";
-}
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, character => ({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
-  })[character]);
-}
-
-function showTab(name, button) {
-  document.querySelectorAll(".tab-content").forEach(section => {
-    section.classList.add("hidden");
-  });
-  document.getElementById("tab-" + name).classList.remove("hidden");
-
-  document.querySelectorAll(".tabs button").forEach(item => {
-    item.classList.remove("active");
+const SUPABASE_URL="https://ucebgzraprgvnneontlv.supabase.co";
+const SUPABASE_KEY="sb_publishable_ptilDo4li782H-D2Fiigrw_BqPMAG1W";
+const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let adminProducts=[],adminCategories=[],adminVariants=[],adminSuppliers=[];
+const $=id=>document.getElementById(id);
+function showMessage(id,msg){$(id).textContent=msg;$(id).classList.remove("hidden")}
+function hideMessage(id){$(id).classList.add("hidden")}
+function money(v){return Number(v||0).toLocaleString("pt-PT",{maximumFractionDigits:2})+" Kz"}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]))}
+function dateLocal(d){const x=new Date(d);return x.toLocaleString("pt-PT")}
+async function showTab(name,btn){document.querySelectorAll(".tab-content").forEach(x=>x.classList.add("hidden"));$("tab-"+name).classList.remove("hidden");document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));btn.classList.add("active");
+if(name==="orders")await loadOrders();
+if(name==="products")await loadProducts();
+if(name==="variants"){await loadProducts();await loadVariants()}
+if(name==="stock"){await loadProducts();await loadVariants();await loadSuppliers();await loadMovements()}
+if(name==="suppliers")await loadSuppliers()}
+async function checkAdmin(){const {data:{session}}=await supabaseClient.auth.getSession();if(!session){$("login-panel").classList.remove("hidden");$("admin-area").classList.add("hidden");return}
+const {data:profile,error}=await supabaseClient.from("profiles").select("role").eq("id",session.user.id).maybeSingle();
+if(error||!profile||profile.role!=="admin"){await supabaseClient.auth.signOut();showMessage("login-message","Esta conta não tem autorização de administrador.");$("login-panel").classList.remove("hidden");return}
+$("login-panel").classList.add("hidden");$("admin-area").classList.remove("hidden");$("admin-email").textContent=session.user.email||"";await loadDashboard()}
+$("login-form").addEventListener("submit",async e=>{e.preventDefault();hideMessage("login-message");const {error}=await supabaseClient.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});if(error){showMessage("login-message","Não foi possível entrar: "+error.message);return}await checkAdmin()});
+async function logout(){await supabaseClient.auth.signOut();location.reload()}
+async function loadDashboard(){const [p,o,c,s]=await Promise.all([supabaseClient.from("products").select("id",{count:"exact",head:true}),supabaseClient.from("orders").select("id",{count:"exact",head:true}),supabaseClient.from("categories").select("id",{count:"exact",head:true}),supabaseClient.from("suppliers").select("id",{count:"exact",head:true})]);$("count-products").textContent=p.error?"—":p.count;$("count-orders").textContent=o.error?"—":o.count;$("count-categories").textContent=c.error?"—":c.count;$("count-suppliers").textContent=s.error?"—":s.count;await Promise.all([loadCategories(),loadProducts(),loadSuppliers()])}
+async function loadCategories(){const {data,error}=await supabaseClient.from("categories").select("id,name").eq("active",true).order("name");if(error){console.error(error);return}adminCategories=data||[];$("product-category").innerHTML='<option value="">Sem categoria</option>'+adminCategories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}
+async function loadProducts(){const {data,error}=await supabaseClient.from("products").select("id,name,description,price,stock,image_url,category_id,active,featured").order("created_at",{ascending:false});if(error){$("admin-products-list").textContent="Erro ao carregar produtos: "+error.message;return}adminProducts=data||[];renderAdminProducts();fillProductSelects()}
+function fillProductSelects(){const opts='<option value="">Escolher produto</option>'+adminProducts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");$("variant-product").innerHTML=opts;$("stock-product").innerHTML=opts}
+function renderAdminProducts(){const q=$("product-search").value.trim().toLowerCase();const rows=adminProducts.filter(p=>p.name.toLowerCase().includes(q));if(!rows.length){$("admin-products-list").innerHTML='<p class="muted">Ainda não existem produtos registados.</p>';return}
+$("admin-products-list").innerHTML=rows.map(p=>`<div class="product-row">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'<div style="width:58px;height:65px;background:#eee"></div>'}<div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${money(p.price)} · Stock: ${p.stock}</div><div class="muted">${p.active?"Activo":"Inactivo"}${p.featured?" · Destaque":""}</div></div><div class="actions"><button class="secondary small" onclick="editProduct('${p.id}')">Editar</button><button class="secondary small" onclick="toggleProduct('${p.id}',${!p.active})">${p.active?"Desactivar":"Activar"}</button><button class="danger small" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div>`).join("")}
+function resetProductForm(){$("product-form").reset();$("product-id").value="";$("product-form-title").textContent="Adicionar produto";$("cancel-product-edit").classList.add("hidden")}
+async function editProduct(id){const p=adminProducts.find(x=>x.id===id);if(!p)return;$("product-id").value=p.id;$("product-name").value=p.name;$("product-description").value=p.description||"";$("product-category").value=p.category_id||"";$("product-price").value=p.price;$("product-featured").checked=!!p.featured;$("product-form-title").textContent="Editar produto";$("cancel-product-edit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})}
+async function toggleProduct(id,active){if(!confirm(active?"Activar este produto?":"Desactivar este produto?"))return;const {error}=await supabaseClient.from("products").update({active}).eq("id",id);if(error){alert("Não foi possível actualizar: "+error.message);return}await loadProducts()}
+async function deleteProduct(id){if(!confirm("Eliminar definitivamente este produto? Se estiver associado a encomendas, a base de dados poderá impedir a eliminação."))return;const {error}=await supabaseClient.from("products").delete().eq("id",id);if(error){alert("Não foi possível eliminar: "+error.message);return}await loadProducts();await loadDashboard()}
+async function uploadProductImage(file){if(!file)return null;if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("A fotografia deve ser JPG, PNG ou WEBP.");if(file.size>5*1024*1024)throw Error("A fotografia não pode ultrapassar 5 MB.");const ext=file.name.split(".").pop().toLowerCase(),path="produtos/"+crypto.randomUUID()+"."+ext;const {error}=await supabaseClient.storage.from("oi-madame-products").upload(path,file,{upsert:false});if(error)throw error;return supabaseClient.storage.from("oi-madame-products").getPublicUrl(path).data.publicUrl}
+$("product-form").addEventListener("submit",async e=>{e.preventDefault();hideMessage("product-message");try{const id=$("product-id").value,name=$("product-name").value.trim(),price=Number($("product-price").value),file=$("product-image").files[0];if(!name||!Number.isFinite(price)||price<0)throw Error("Verifique o nome e o preço.");let image_url=undefined;if(file)image_url=await uploadProductImage(file);const values={name,description:$("product-description").value.trim(),category_id:$("product-category").value||null,price,featured:$("product-featured").checked};if(image_url)values.image_url=image_url;const result=id?await supabaseClient.from("products").update(values).eq("id",id):await supabaseClient.from("products").insert({...values,stock:0,image_url:image_url||null,active:true});if(result.error)throw result.error;showMessage("product-message",id?"Produto actualizado com sucessitem.classList.remove("active");
   });
   button.classList.add("active");
 
