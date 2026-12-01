@@ -393,7 +393,22 @@ const grouped={};
 (items||[]).forEach(i=>(grouped[i.order_id]??=[]).push(i));
 body.innerHTML=data.map(o=>{
 const lines=(grouped[o.id]||[]).map(i=>`${esc(i.product_name)} × ${i.quantity}${i.variant_size||i.variant_color?" ("+esc([i.variant_size,i.variant_color].filter(Boolean).join(" / "))+")":""}`).join("<br>")||"—";
-return `<tr><td>${esc(o.order_reference||o.id)}</td><td>${esc(o.customer_name)}<br>${esc(o.customer_phone)}</td><td>${lines}</td><td>${money(o.total)}</td><td>${esc(o.payment_status)}<br><span class="muted">${esc(o.payment_method||"")}</span></td><td>${esc(o.order_status)}</td><td>${o.payment_status!=="Pago"?`<button class="primary small" onclick="confirmPayment('${o.id}')">Confirmar pagamento</button>`:"<span class='muted'>Pago</span>"}</td></tr>`;
+const actions = o.payment_status === "Pendente" && o.order_status === "Pendente"
+  ? `<button class="primary small" onclick="confirmPayment('${o.id}')">Confirmar pagamento</button>
+     <button class="danger small" onclick="cancelOrder('${o.id}')">Cancelar encomenda</button>`
+  : o.payment_status === "Pago"
+    ? "<span class='muted'>Pago</span>"
+    : "<span class='muted'>Sem acções disponíveis</span>";
+
+return `<tr>
+  <td>${esc(o.order_reference||o.id)}</td>
+  <td>${esc(o.customer_name)}<br>${esc(o.customer_phone)}</td>
+  <td>${lines}</td>
+  <td>${money(o.total)}</td>
+  <td>${esc(o.payment_status)}<br><span class="muted">${esc(o.payment_method||"")}</span></td>
+  <td>${esc(o.order_status)}</td>
+  <td><div class="actions">${actions}</div></td>
+</tr>`;
 }).join("");
 }
 
@@ -405,6 +420,29 @@ showMessage("orders-message","Pagamento confirmado e stock actualizado.");
 await loadOrders();
 await loadDashboard();
 }
+  async function cancelOrder(id){
+  if(!confirm("Queres cancelar esta encomenda? A reserva de stock será libertada e o stock não será descontado.")) return;
+
+  hideMessage("orders-message");
+
+  const {data,error}=await supabaseClient.rpc("cancel_guest_order",{
+    p_order_id:id
+  });
+
+  if(error){
+    showMessage("orders-message","Não foi possível cancelar: "+error.message);
+    return;
+  }
+
+  if(!data || data.success !== true){
+    showMessage("orders-message","A encomenda não foi cancelada.");
+    return;
+  }
+
+  showMessage("orders-message","Encomenda cancelada e reserva de stock libertada com sucesso.");
+  await loadOrders();
+  await loadDashboard();
+  }
 
 $("expense-form").addEventListener("submit",async e=>{
 e.preventDefault();
