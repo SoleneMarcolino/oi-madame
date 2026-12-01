@@ -101,6 +101,57 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 <div><label>Data de entrada</label><input id="stock-date" type="date" required></div>
 </div><label>Observações</label><textarea id="stock-notes" rows="2"></textarea>
 <button class="primary" type="submit">Registar entrada</button></form><div id="stock-message" class="message hidden"></div></div>
+  
+<div class="panel">
+  <h2>Ajustes manuais de stock</h2>
+  <p class="section-note">
+    Corrija as quantidades de stock sem registar entradas fictícias de mercadoria.
+    Todos os ajustes ficam guardados no histórico.
+  </p>
+
+  <form id="adjustment-form">
+
+    <label>Produto</label>
+    <select id="adjust-product" required>
+      <option value="">Escolher produto</option>
+    </select>
+
+    <label>Tamanho e cor (se aplicável)</label>
+    <select id="adjust-variant">
+      <option value="">Produto sem variante</option>
+    </select>
+
+    <div class="form-grid">
+      <div>
+        <label>Tipo de ajuste</label>
+        <select id="adjust-type" required>
+          <option value="">Escolher operação</option>
+          <option value="Adicionar">Adicionar stock</option>
+          <option value="Retirar">Retirar stock</option>
+        </select>
+      </div>
+
+      <div>
+        <label>Quantidade</label>
+        <input id="adjust-quantity" type="number"
+          min="1" step="1" required>
+      </div>
+    </div>
+
+    <label>Motivo do ajuste</label>
+    <textarea id="adjust-reason" rows="3"
+      placeholder="Ex.: Correcção de stock, inventário físico..."
+      required></textarea>
+
+    <button class="primary" type="submit">
+      Guardar ajuste de stock
+    </button>
+
+  </form>
+
+  <div id="adjustment-message" class="message hidden"></div>
+</div>
+  
 <div class="panel"><h2>Histórico de movimentos de stock</h2><button class="secondary" onclick="loadMovements()">Actualizar histórico</button>
 <div class="table-wrap"><table><thead><tr><th>Data</th><th>Produto</th><th>Movimento</th><th>Quantidade</th><th>Stock anterior</th><th>Stock novo</th><th>Custo unitário</th></tr></thead><tbody id="movements-list"><tr><td colspan="7">A carregar...</td></tr></tbody></table></div></div>
 </section>
@@ -179,7 +230,12 @@ async function logout(){await supabaseClient.auth.signOut();location.reload()}
 async function loadDashboard(){const [p,o,c,s]=await Promise.all([supabaseClient.from("products").select("id",{count:"exact",head:true}),supabaseClient.from("orders").select("id",{count:"exact",head:true}),supabaseClient.from("categories").select("id",{count:"exact",head:true}),supabaseClient.from("suppliers").select("id",{count:"exact",head:true})]);$("count-products").textContent=p.error?"—":p.count;$("count-orders").textContent=o.error?"—":o.count;$("count-categories").textContent=c.error?"—":c.count;$("count-suppliers").textContent=s.error?"—":s.count;await Promise.all([loadCategories(),loadProducts(),loadSuppliers()])}
 async function loadCategories(){const {data,error}=await supabaseClient.from("categories").select("id,name").eq("active",true).order("name");if(error){console.error(error);return}adminCategories=data||[];$("product-category").innerHTML='<option value="">Sem categoria</option>'+adminCategories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}
 async function loadProducts(){const {data,error}=await supabaseClient.from("products").select("id,name,description,price,stock,image_url,category_id,active,featured").order("created_at",{ascending:false});if(error){$("admin-products-list").textContent="Erro ao carregar produtos: "+error.message;return}adminProducts=data||[];renderAdminProducts();fillProductSelects()}
-function fillProductSelects(){const opts='<option value="">Escolher produto</option>'+adminProducts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");$("variant-product").innerHTML=opts;$("stock-product").innerHTML=opts}
+function fillProductSelects(){
+const opts='<option value="">Escolher produto</option>'+adminProducts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
+$("variant-product").innerHTML=opts;
+$("stock-product").innerHTML=opts;
+$("adjust-product").innerHTML=opts;
+}
 function renderAdminProducts(){const q=$("product-search").value.trim().toLowerCase();const rows=adminProducts.filter(p=>p.name.toLowerCase().includes(q));if(!rows.length){$("admin-products-list").innerHTML='<p class="muted">Ainda não existem produtos registados.</p>';return}
 $("admin-products-list").innerHTML=rows.map(p=>`<div class="product-row">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'<div style="width:58px;height:65px;background:#eee"></div>'}<div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${money(p.price)} · Stock: ${p.stock}</div><div class="muted">${p.active?"Activo":"Inactivo"}${p.featured?" · Destaque":""}</div></div><div class="actions"><button class="secondary small" onclick="editProduct('${p.id}')">Editar</button><button class="secondary small" onclick="toggleProduct('${p.id}',${!p.active})">${p.active?"Desactivar":"Activar"}</button><button class="danger small" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div>`).join("")}
 function resetProductForm(){$("product-form").reset();$("product-id").value="";$("product-form-title").textContent="Adicionar produto";$("cancel-product-edit").classList.add("hidden")}
@@ -273,22 +329,33 @@ function updateStockVariantOptions(){
   if(allVariants.length===0){
     $("stock-variant").innerHTML=
       '<option value="">Produto sem variante</option>';
-    return;
-  }
-
-  if(list.length===0){
+  }else if(list.length===0){
     $("stock-variant").innerHTML=
       '<option value="">Sem variantes activas</option>';
-    return;
+  }else{
+    $("stock-variant").innerHTML=
+      '<option value="">Escolher variante obrigatória</option>'+
+      list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
   }
 
-  $("stock-variant").innerHTML=
-    '<option value="">Escolher variante obrigatória</option>'+
-    list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
+  const adjustAll=adminVariants.filter(v=>v.product_id===$("adjust-product").value);
+  const adjustList=adjustAll.filter(v=>v.active);
+
+  if(adjustAll.length===0){
+    $("adjust-variant").innerHTML=
+      '<option value="">Produto sem variante</option>';
+  }else if(adjustList.length===0){
+    $("adjust-variant").innerHTML=
+      '<option value="">Sem variantes activas</option>';
+  }else{
+    $("adjust-variant").innerHTML=
+      '<option value="">Escolher variante obrigatória</option>'+
+      adjustList.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
+  }
 }
 
 $("stock-product").addEventListener("change",updateStockVariantOptions);
-
+$("adjust-product").addEventListener("change",updateStockVariantOptions);
 async function loadSuppliers(){
 const {data,error}=await supabaseClient.from("suppliers").select("id,name,phone,email,address,notes,active").order("name");
 if(error){$("suppliers-list").textContent="Erro: "+error.message;return}
@@ -365,6 +432,62 @@ if(error){showMessage("stock-message","Erro ao registar entrada: "+error.message
 $("stock-form").reset();
 $("stock-date").value=new Date().toISOString().slice(0,10);
 showMessage("stock-message","Entrada registada e stock actualizado com sucesso.");
+await loadProducts();
+await loadVariants();
+await loadMovements();
+});
+  $("adjustment-form").addEventListener("submit",async e=>{
+e.preventDefault();
+hideMessage("adjustment-message");
+
+const product=$("adjust-product").value;
+const variant=$("adjust-variant").value||null;
+const type=$("adjust-type").value;
+const quantity=Number($("adjust-quantity").value);
+const reason=$("adjust-reason").value.trim();
+
+const productVariants=adminVariants.filter(v=>v.product_id===product);
+const activeVariants=productVariants.filter(v=>v.active);
+
+if(!product){
+  showMessage("adjustment-message","Seleccione um produto.");
+  return;
+}
+
+if(productVariants.length>0&&!variant){
+  showMessage("adjustment-message","Seleccione obrigatoriamente o tamanho e a cor.");
+  return;
+}
+
+if(productVariants.length>0&&!activeVariants.some(v=>v.id===variant)){
+  showMessage("adjustment-message","Seleccione uma variante activa e válida.");
+  return;
+}
+
+if(!type||!Number.isInteger(quantity)||quantity<=0||!reason){
+  showMessage("adjustment-message","Preencha correctamente todos os campos.");
+  return;
+}
+
+const args={
+p_product_id:product,
+p_quantity:quantity,
+p_adjustment_type:type,
+p_reason:reason,
+p_variant_id:variant
+};
+
+const {data,error}=await supabaseClient.rpc("adjust_variant_stock",args);
+
+if(error){
+  showMessage("adjustment-message","Erro ao ajustar stock: "+error.message);
+  return;
+}
+
+$("adjustment-form").reset();
+
+showMessage("adjustment-message",data?.message||"Ajuste de stock registado com sucesso.");
+
 await loadProducts();
 await loadVariants();
 await loadMovements();
