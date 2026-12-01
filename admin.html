@@ -151,9 +151,31 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 
   <div id="adjustment-message" class="message hidden"></div>
 </div>
-  
-<div class="panel"><h2>Histórico de movimentos de stock</h2><button class="secondary" onclick="loadMovements()">Actualizar histórico</button>
-<div class="table-wrap"><table><thead><tr><th>Data</th><th>Produto</th><th>Movimento</th><th>Quantidade</th><th>Stock anterior</th><th>Stock novo</th><th>Custo unitário</th></tr></thead><tbody id="movements-list"><tr><td colspan="7">A carregar...</td></tr></tbody></table></div></div>
+</section>
+
+<div class="panel">
+  <h2>Histórico de movimentos de stock</h2>
+  <button class="secondary" onclick="loadMovements()">Actualizar histórico</button>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Produto</th>
+          <th>Movimento</th>
+          <th>Quantidade</th>
+          <th>Stock anterior</th>
+          <th>Stock novo</th>
+          <th>Custo unitário</th>
+          <th>Motivo / Observações</th>
+        </tr>
+      </thead>
+      <tbody id="movements-list">
+        <tr><td colspan="8">A carregar...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
 </section>
 
 <section id="tab-suppliers" class="tab-content hidden">
@@ -493,15 +515,36 @@ await loadVariants();
 await loadMovements();
 });
 
+
 async function loadMovements(){
-const {data,error}=await supabaseClient.from("stock_movements").select("id,product_id,variant_id,movement_type,quantity,previous_stock,new_stock,unit_cost,created_at").order("created_at",{ascending:false}).limit(100);
-if(error){$("movements-list").innerHTML=`<tr><td colspan="7">Erro: ${esc(error.message)}</td></tr>`;return}
+const {data,error}=await supabaseClient
+.from("stock_movements")
+.select("id,product_id,variant_id,movement_type,quantity,previous_stock,new_stock,unit_cost,notes,created_at")
+.order("created_at",{ascending:false})
+.limit(100);
+
+if(error){
+$("movements-list").innerHTML=`<tr><td colspan="8">Erro: ${esc(error.message)}</td></tr>`;
+return;
+}
+
 const pnames=Object.fromEntries(adminProducts.map(p=>[p.id,p.name]));
 const vnames=Object.fromEntries(adminVariants.map(v=>[v.id,[v.size,v.color].filter(Boolean).join(" / ")]));
+
 $("movements-list").innerHTML=data?.length
-?data.map(m=>`<tr><td>${dateLocal(m.created_at)}</td><td>${esc(pnames[m.product_id]||"Produto")}${m.variant_id?"<br>"+esc(vnames[m.variant_id]||"Variante"):""}</td><td>${esc(m.movement_type)}</td><td>${m.quantity}</td><td>${m.previous_stock??"—"}</td><td>${m.new_stock??"—"}</td><td>${m.unit_cost==null?"—":money(m.unit_cost)}</td></tr>`).join("")
-:'<tr><td colspan="7">Ainda não existem movimentos.</td></tr>';
+?data.map(m=>`<tr>
+<td>${dateLocal(m.created_at)}</td>
+<td>${esc(pnames[m.product_id]||"Produto")}${m.variant_id?"<br>"+esc(vnames[m.variant_id]||"Variante"):""}</td>
+<td>${esc(m.movement_type)}</td>
+<td>${m.quantity}</td>
+<td>${m.previous_stock??"—"}</td>
+<td>${m.new_stock??"—"}</td>
+<td>${m.unit_cost==null?"—":money(m.unit_cost)}</td>
+<td>${esc(m.notes||"—")}</td>
+</tr>`).join("")
+:'<tr><td colspan="8">Ainda não existem movimentos.</td></tr>';
 }
+
 
 async function loadOrders(){
 const body=$("orders-list");
