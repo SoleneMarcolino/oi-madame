@@ -250,6 +250,54 @@
       background: var(--soft);
       border-radius: 5px;
     }
+    #checkout-form {
+  display: grid;
+  gap: 12px;
+}
+
+#checkout-form label {
+  font-size: 13px;
+  font-weight: bold;
+  margin-top: 5px;
+}
+
+#checkout-form input,
+#checkout-form select,
+#checkout-form textarea {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: white;
+  color: var(--text);
+}
+
+#checkout-form textarea {
+  min-height: 85px;
+  resize: vertical;
+}
+
+#checkout-form button {
+  padding: 13px;
+  border: 0;
+  border-radius: 4px;
+}
+
+#gps-button {
+  background: var(--soft);
+  border: 1px solid var(--accent) !important;
+  color: var(--primary);
+}
+
+#delivery-fields {
+  display: grid;
+  gap: 12px;
+}
+
+#checkout-message {
+  font-size: 14px;
+  line-height: 1.5;
+}
 
     .cart-item {
       display: flex;
@@ -350,6 +398,56 @@
     <p style="font-size:13px;color:#777;text-align:right">
       Os custos de entrega serão confirmados antes da finalização.
     </p>
+  </section>
+
+  <section class="cart-panel" id="checkout">
+    <h2 class="section-title">Finalizar encomenda</h2>
+
+    <p>Preencha os seus dados para concluir a encomenda.</p>
+
+    <form id="checkout-form">
+      <label for="customer-name">Nome completo</label>
+      <input id="customer-name" type="text" required placeholder="O seu nome">
+
+      <label for="customer-phone">Telefone</label>
+      <input id="customer-phone" type="tel" required placeholder="9XXXXXXXX">
+
+      <label for="delivery-type">Modalidade de entrega</label>
+      <select id="delivery-type" required>
+        <option value="">Seleccione</option>
+        <option value="Levantamento presencial">Levantamento presencial — Namibe</option>
+        <option value="Entrega ao domicílio">Entrega ao domicílio</option>
+      </select>
+
+      <div id="delivery-fields">
+        <label for="province">Província</label>
+        <input id="province" type="text" placeholder="Ex.: Benguela">
+
+        <label for="delivery-address">Endereço de entrega</label>
+        <textarea id="delivery-address" placeholder="Rua, bairro, referência..."></textarea>
+
+        <button type="button" id="gps-button">Partilhar localização GPS</button>
+        <p id="gps-status"></p>
+      </div>
+
+      <label for="payment-method">Método de pagamento</label>
+      <select id="payment-method" required>
+        <option value="">Seleccione</option>
+        <option value="Transferência Bancária">Transferência Bancária</option>
+        <option value="Multicaixa Express">Multicaixa Express</option>
+        <option value="PayPay">PayPay</option>
+        <option value="Pagamento em mão">Pagamento em mão — apenas levantamento</option>
+      </select>
+
+      <label for="checkout-notes">Observações (opcional)</label>
+      <textarea id="checkout-notes" placeholder="Alguma informação adicional?"></textarea>
+
+      <button type="submit" class="primary-button">
+        Confirmar encomenda
+      </button>
+
+      <div id="checkout-message"></div>
+    </form>
   </section>
 </main>
 
@@ -675,7 +773,150 @@
       behavior: "smooth"
     });
   }
+let checkoutGpsLatitude = null;
+let checkoutGpsLongitude = null;
 
+function updateDeliveryFields() {
+  const type = document.getElementById("delivery-type").value;
+  const fields = document.getElementById("delivery-fields");
+  const province = document.getElementById("province");
+  const address = document.getElementById("delivery-address");
+  const payment = document.getElementById("payment-method");
+  const cashOption = payment.querySelector(
+    'option[value="Pagamento em mão"]'
+  );
+
+  if (type === "Levantamento presencial") {
+    fields.style.display = "none";
+    province.value = "Namibe";
+    address.value = "";
+    cashOption.disabled = false;
+  } else {
+    fields.style.display = "grid";
+    province.value = "";
+    cashOption.disabled = true;
+
+    if (payment.value === "Pagamento em mão") {
+      payment.value = "";
+    }
+  }
+}
+
+document.getElementById("delivery-type").addEventListener(
+  "change",
+  updateDeliveryFields
+);
+
+document.getElementById("gps-button").addEventListener("click", () => {
+  const status = document.getElementById("gps-status");
+
+  if (!navigator.geolocation) {
+    status.textContent = "O seu navegador não suporta localização GPS.";
+    return;
+  }
+
+  status.textContent = "A obter localização...";
+
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      checkoutGpsLatitude = position.coords.latitude;
+      checkoutGpsLongitude = position.coords.longitude;
+      status.textContent = "Localização recebida com sucesso.";
+    },
+    () => {
+      status.textContent = "Não foi possível obter a localização. Verifique as permissões do navegador.";
+    },
+    { enableHighAccuracy: true, timeout: 15000 }
+  );
+});
+
+updateDeliveryFields();
+  document.getElementById("checkout-form").addEventListener("submit", async function(e) {
+  e.preventDefault();
+
+  const message = document.getElementById("checkout-message");
+  const button = this.querySelector('button[type="submit"]');
+
+  if (!cart.length) {
+    message.textContent = "O carrinho está vazio.";
+    return;
+  }
+
+  const customerName = document.getElementById("customer-name").value.trim();
+  const customerPhone = document.getElementById("customer-phone").value.trim();
+  const deliveryType = document.getElementById("delivery-type").value;
+  const province = document.getElementById("province").value.trim();
+  const address = document.getElementById("delivery-address").value.trim();
+  const paymentMethod = document.getElementById("payment-method").value;
+  const notes = document.getElementById("checkout-notes").value.trim();
+
+  if (deliveryType === "Entrega ao domicílio" && (!province || !address)) {
+    message.textContent = "Indique a província e o endereço de entrega.";
+    return;
+  }
+
+  if (deliveryType === "Levantamento presencial" && province !== "Namibe") {
+    message.textContent = "O levantamento presencial está disponível no Namibe.";
+    return;
+  }
+
+  if (deliveryType === "Entrega ao domicílio" && paymentMethod === "Pagamento em mão") {
+    message.textContent = "O pagamento em mão só está disponível para levantamento.";
+    return;
+  }
+
+  const items = cart.map(item => ({
+    product_id: item.product_id,
+    variant_id: item.variant_id,
+    quantity: item.quantity
+  }));
+
+  button.disabled = true;
+  button.textContent = "A processar...";
+  message.textContent = "A registar a sua encomenda...";
+
+  try {
+    const { data, error } = await supabaseClient.rpc("create_guest_order", {
+      p_customer_name: customerName,
+      p_customer_phone: customerPhone,
+      p_delivery_type: deliveryType,
+      p_province: province || "Namibe",
+      p_delivery_address: address || "Levantamento presencial — Centralidade da Praia Amélia, Bloco I-188",
+      p_payment_method: paymentMethod,
+      p_items: items,
+      p_gps_latitude: checkoutGpsLatitude,
+      p_gps_longitude: checkoutGpsLongitude,
+      p_notes: notes || null
+    });
+
+    if (error) throw error;
+
+    if (!data || data.success !== true) {
+      throw new Error("Não foi possível confirmar a encomenda.");
+    }
+
+    message.innerHTML = `
+      <strong>Encomenda registada com sucesso!</strong><br>
+      Referência: <strong>${escapeHTML(data.order_reference)}</strong><br>
+      Total: <strong>${formatPrice(data.total)}</strong><br>
+      Estado: ${escapeHTML(data.payment_status || "Pendente")}
+    `;
+
+    cart = [];
+    renderCart();
+    this.reset();
+    checkoutGpsLatitude = null;
+    checkoutGpsLongitude = null;
+    updateDeliveryFields();
+
+  } catch (error) {
+    console.error("Erro no checkout:", error);
+    message.textContent = error.message || "Ocorreu um erro ao registar a encomenda.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Confirmar encomenda";
+  }
+});
   loadStore();
 </script>
 
