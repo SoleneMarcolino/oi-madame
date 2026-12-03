@@ -169,6 +169,15 @@
       display: block;
     }
 
+    .product-video {
+      width: 100%;
+      max-height: 420px;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      background: #111;
+      display: block;
+    }
+
     .no-image {
       aspect-ratio: 3 / 4;
       background: var(--soft);
@@ -480,7 +489,7 @@
   async function loadStore() {
     const productsResult = await supabaseClient
       .from("products")
-      .select("id,name,description,price,stock,image_url,category_id,active,featured")
+      .select("id,name,description,price,stock,image_url,video_url,category_id,active,featured")
       .eq("active", true)
       .order("created_at", { ascending: false });
 
@@ -643,6 +652,7 @@
       card.className = "product";
       card.innerHTML = `
         ${image}
+        ${product.video_url ? `<video class="product-video" controls playsinline preload="metadata" aria-label="Vídeo de ${escapeHTML(product.name)}"><source src="${escapeHTML(product.video_url)}" type="video/mp4">O seu navegador não suporta vídeo.</video>` : ""}
         <div class="product-info">
           <h3>${escapeHTML(product.name)}</h3>
           <div class="price" id="price-${product.id}">${formatPrice(variantPrice)}</div>
@@ -684,7 +694,8 @@
     let variant = null;
 
     if (variants.length) {
-      const selected = selectedVariants[productId] || {};
+      const selected =
+        selectedVariants[productId] || {};
       const matches = variants.filter(v =>
         (!selected.color || v.color === selected.color) &&
         (!selected.size || v.size === selected.size)
@@ -732,7 +743,6 @@
     renderCart();
     alert("Produto adicionado ao carrinho!");
   }
-
   function renderCart() {
     const container = document.getElementById("cart-items");
     const count = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -888,7 +898,6 @@ updateDeliveryFields();
       p_gps_longitude: checkoutGpsLongitude,
       p_notes: notes || null
     });
-
     if (error) throw error;
 
     if (!data || data.success !== true) {
@@ -922,4 +931,394 @@ updateDeliveryFields();
 
 </body>
   </html>
-  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
