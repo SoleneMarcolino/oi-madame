@@ -1,5 +1,4 @@
-
-<!DOCTYPE html>
+ <!DOCTYPE html>
 <html lang="pt">
 <head>
 <meta charset="UTF-8">
@@ -71,7 +70,8 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 <label>Descrição</label><textarea id="product-description" rows="3"></textarea>
 <label>Categoria</label><select id="product-category"><option value="">Sem categoria</option></select>
 <div class="form-grid"><div><label>Preço de venda (Kz)</label><input id="product-price" type="number" min="0" step="0.01" required></div>
-<div><label>Fotografia (JPG, PNG ou WEBP; máximo 5 MB)</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"></div></div>
+<div><label>Fotografia principal (JPG, PNG ou WEBP; máximo 5 MB)</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"></div></div>
+<div style="margin-top:12px"><label>Galeria de fotografias (pode seleccionar várias; máximo 5 MB cada)</label><input id="product-gallery" type="file" accept="image/jpeg,image/png,image/webp" multiple><p class="section-note">Opcional. As novas fotografias serão acrescentadas à galeria do produto (máximo de 10 no total).</p><div id="current-product-gallery" class="muted"></div></div>
 <div style="margin-top:12px"><label>Vídeo do produto (MP4; máximo 50 MB)</label><input id="product-video" type="file" accept="video/mp4"><p class="section-note">Opcional. O vídeo ficará disponível para os clientes na página da loja.</p><label id="remove-video-wrap" class="hidden" style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="product-video-remove" type="checkbox" style="width:auto;margin:0"> Remover o vídeo actual</label><div id="current-product-video" class="muted"></div></div>
 <label style="display:flex;align-items:center;gap:8px;margin:8px 0 14px"><input id="product-featured" type="checkbox" style="width:auto;margin:0"> Destacar produto</label>
 <p class="section-note">O stock não é inserido neste formulário. Registe-o em “Entradas e stock” para manter os custos e relatórios correctos.</p>
@@ -250,19 +250,106 @@ button.disabled=false;button.textContent=originalText;
 async function logout(){await supabaseClient.auth.signOut();location.reload()}
 async function loadDashboard(){const [p,o,c,s]=await Promise.all([supabaseClient.from("products").select("id",{count:"exact",head:true}),supabaseClient.from("orders").select("id",{count:"exact",head:true}),supabaseClient.from("categories").select("id",{count:"exact",head:true}),supabaseClient.from("suppliers").select("id",{count:"exact",head:true})]);$("count-products").textContent=p.error?"—":p.count;$("count-orders").textContent=o.error?"—":o.count;$("count-categories").textContent=c.error?"—":c.count;$("count-suppliers").textContent=s.error?"—":s.count;await Promise.all([loadCategories(),loadProducts(),loadSuppliers()])}
 async function loadCategories(){const {data,error}=await supabaseClient.from("categories").select("id,name").eq("active",true).order("name");if(error){console.error(error);return}adminCategories=data||[];$("product-category").innerHTML='<option value="">Sem categoria</option>'+adminCategories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}
-async function loadProducts(){const {data,error}=await supabaseClient.from("products").select("id,name,description,price,stock,image_url,video_url,category_id,active,featured").order("created_at",{ascending:false});if(error){$("admin-products-list").textContent="Erro ao carregar produtos: "+error.message;return}adminProducts=data||[];renderAdminProducts();fillProductSelects()}
+async function loadProducts(){const {data,error}=await supabaseClient.from("products").select("id,name,description,price,stock,image_url,video_url,gallery_urls,category_id,active,featured").order("created_at",{ascending:false});if(error){$("admin-products-list").textContent="Erro ao carregar produtos: "+error.message;return}adminProducts=data||[];renderAdminProducts();fillProductSelects()}
 function fillProductSelects(){
 const opts='<option value="">Escolher produto</option>'+adminProducts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
 $("variant-product").innerHTML=opts;
 $("stock-product").innerHTML=opts;
 $("adjust-product").innerHTML=opts;
 }
-function renderAdminProducts(){const q=$("product-search").value.trim().toLowerCase();const rows=adminProducts.filter(p=>p.name.toLowerCase().includes(q));if(!rows.length){$("admin-products-list").innerHTML='<p class="muted">Ainda não existem produtos registados.</p>';return}
-    $("admin-products-list").innerHTML=rows.map(p=>`<div class="product-row">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'<div style="width:58px;height:65px;background:#eee"></div>'}<div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${money(p.price)} · Stock: ${p.stock}</div><div class="muted">${p.active?"Activo":"Inactivo"}${p.featured?" · Destaque":""}${p.video_url?" · Vídeo":""}</div></div><div class="actions"><button class="secondary small" onclick="editProduct('${p.id}')">Editar</button><button class="secondary small" onclick="toggleProduct('${p.id}',${!p.active})">${p.active?"Desactivar":"Activar"}</button><button class="danger small" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div>`).join("")}
-function resetProductForm(){$("product-form").reset();$("product-id").value="";$("product-form-title").textContent="Adicionar produto";$("cancel-product-edit").classList.add("hidden");$("remove-video-wrap").classList.add("hidden");$("current-product-video").textContent=""}
-async function editProduct(id){const p=adminProducts.find(x=>x.id===id);if(!p)return;$("product-id").value=p.id;$("product-name").value=p.name;$("product-description").value=p.description||"";$("product-category").value=p.category_id||"";$("product-price").value=p.price;$("product-featured").checked=!!p.featured;$("product-video").value="";$("product-video-remove").checked=false;$("remove-video-wrap").classList.toggle("hidden",!p.video_url);$("current-product-video").textContent=p.video_url?"Este produto já tem um vídeo. Escolha outro ficheiro para substituir ou marque a opção para o remover.":"";$("product-form-title").textContent="Editar produto";$("cancel-product-edit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})}
-async function toggleProduct(id,active){if(!confirm(active?"Activar este produto?":"Desactivar este produto?"))return;const {error}=await supabaseClient.from("products").update({active}).eq("id",id);if(error){alert("Não foi possível actualizar: "+error.message);return}await loadProducts()}
-async function deleteProduct(id){if(!confirm("Eliminar definitivamente este produto? Se estiver associado a encomendas, a base de dados poderá impedir a eliminação."))return;const {error}=await supabaseClient.from("products").delete().eq("id",id);if(error){alert("Não foi possível eliminar: "+error.message);return}await loadProducts();await loadDashboard()}
+function renderAdminProducts(){
+const q=$("product-search").value.trim().toLowerCase();
+const rows=adminProducts.filter(p=>p.name.toLowerCase().includes(q));
+
+if(!rows.length){
+$("admin-products-list").innerHTML='<p class="muted">Ainda não existem produtos registados.</p>';
+return;
+}
+
+$("admin-products-list").innerHTML=rows.map(p=>`
+<div class="product-row">
+${p.image_url
+?`<img src="${esc(p.image_url)}" alt="">`
+:'<div style="width:58px;height:65px;background:#eee"></div>'}
+
+<div style="flex:1">
+<strong>${esc(p.name)}</strong>
+<div class="muted">${money(p.price)} · Stock: ${p.stock}</div>
+
+<div class="muted">
+${p.active?"Activo":"Inactivo"}
+${p.featured?" · Destaque":""}
+${p.video_url?" · Vídeo":""}
+${Array.isArray(p.gallery_urls)&&p.gallery_urls.length
+?` · ${p.gallery_urls.length} fotografias`
+:""}
+</div>
+</div>
+
+<div class="actions">
+<button class="secondary small" onclick="editProduct('${p.id}')">Editar</button>
+<button class="secondary small" onclick="toggleProduct('${p.id}',${!p.active})">
+${p.active?"Desactivar":"Activar"}
+</button>
+<button class="danger small" onclick="deleteProduct('${p.id}')">Eliminar</button>
+</div>
+</div>
+`).join("");
+}    
+  function resetProductForm(){
+$("product-form").reset();
+$("product-id").value="";
+$("product-form-title").textContent="Adicionar produto";
+$("cancel-product-edit").classList.add("hidden");
+$("remove-video-wrap").classList.add("hidden");
+$("current-product-video").textContent="";
+$("current-product-gallery").textContent="";
+}
+
+async function editProduct(id){
+const p=adminProducts.find(x=>x.id===id);
+if(!p)return;
+
+$("product-id").value=p.id;
+$("product-name").value=p.name;
+$("product-description").value=p.description||"";
+$("product-category").value=p.category_id||"";
+$("product-price").value=p.price;
+$("product-featured").checked=!!p.featured;
+$("product-video").value="";
+$("product-gallery").value="";
+$("product-video-remove").checked=false;
+
+$("current-product-gallery").textContent=
+Array.isArray(p.gallery_urls)&&p.gallery_urls.length
+?`Este produto já tem ${p.gallery_urls.length} fotografia(s) na galeria. As novas serão acrescentadas.`
+:"Ainda não existem fotografias adicionais na galeria.";
+
+$("remove-video-wrap").classList.toggle("hidden",!p.video_url);
+
+$("current-product-video").textContent=p.video_url
+?"Este produto já tem um vídeo. Escolha outro ficheiro para substituir ou marque a opção para o remover."
+:"";
+
+$("product-form-title").textContent="Editar produto";
+$("cancel-product-edit").classList.remove("hidden");
+window.scrollTo({top:0,behavior:"smooth"});
+}
+
+async function toggleProduct(id,active){
+if(!confirm(active?"Activar este produto?":"Desactivar este produto?"))return;
+const {error}=await supabaseClient.from("products").update({active}).eq("id",id);
+if(error){alert("Não foi possível actualizar: "+error.message);return}
+await loadProducts();
+}
+
+async function deleteProduct(id){
+if(!confirm("Eliminar definitivamente este produto? Se estiver associado a encomendas, a base de dados poderá impedir a eliminação."))return;
+const {error}=await supabaseClient.from("products").delete().eq("id",id);
+if(error){alert("Não foi possível eliminar: "+error.message);return}
+await loadProducts();
+await loadDashboard();
+}
 
 async function uploadProductImage(file){
 if(!file)return null;
@@ -275,48 +362,93 @@ if(error)throw error;
 return supabaseClient.storage.from("oi-madame-products").getPublicUrl(path).data.publicUrl;
 }
 
+async function uploadProductGallery(files,existing=[]){
+const selected=Array.from(files||[]);
+if(!selected.length)return existing;
+if(existing.length+selected.length>10)throw Error("A galeria pode ter no máximo 10 fotografias.");
+
+const uploaded=[];
+
+for(const file of selected){
+if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Todas as fotografias da galeria devem ser JPG, PNG ou WEBP.");
+if(file.size>5*1024*1024)throw Error("Cada fotografia da galeria não pode ultrapassar 5 MB.");
+
+const ext=file.name.split(".").pop().toLowerCase();
+const path="galeria/"+crypto.randomUUID()+"."+ext;
+
+const {error}=await supabaseClient.storage.from("oi-madame-products").upload(path,file,{upsert:false});
+if(error)throw error;
+
+uploaded.push(supabaseClient.storage.from("oi-madame-products").getPublicUrl(path).data.publicUrl);
+}
+
+return [...existing,...uploaded];
+}
+
 async function uploadProductVideo(file){
 if(!file)return null;
 if(file.type!=="video/mp4")throw Error("O vídeo deve estar no formato MP4.");
 if(file.size>50*1024*1024)throw Error("O vídeo não pode ultrapassar 50 MB.");
+
 const path="produtos/"+crypto.randomUUID()+".mp4";
 const {error}=await supabaseClient.storage.from("oi-madame-videos").upload(path,file,{upsert:false,contentType:"video/mp4"});
 if(error)throw error;
+
 return supabaseClient.storage.from("oi-madame-videos").getPublicUrl(path).data.publicUrl;
 }
 
 $("product-form").addEventListener("submit",async e=>{
 e.preventDefault();
 hideMessage("product-message");
+
 try{
 const id=$("product-id").value;
 const name=$("product-name").value.trim();
 const price=Number($("product-price").value);
 const file=$("product-image").files[0];
 const videoFile=$("product-video").files[0];
+const galleryFiles=$("product-gallery").files;
+
 if(!name||!Number.isFinite(price)||price<0)throw Error("Verifique o nome e o preço.");
+
 let image_url=undefined;
 let video_url=undefined;
+
 if(file)image_url=await uploadProductImage(file);
 if(videoFile)video_url=await uploadProductVideo(videoFile);
+
+const oldProduct=id?adminProducts.find(p=>p.id===id):null;
+
+const gallery_urls=await uploadProductGallery(
+galleryFiles,
+Array.isArray(oldProduct?.gallery_urls)?oldProduct.gallery_urls:[]
+);
+
 const values={
 name,
 description:$("product-description").value.trim(),
 category_id:$("product-category").value||null,
 price,
-featured:$("product-featured").checked
+featured:$("product-featured").checked,
+gallery_urls
 };
+
 if(image_url)values.image_url=image_url;
 if(video_url)values.video_url=video_url;
 if(id && $("product-video-remove").checked)values.video_url=null;
+
 const result=id
 ?await supabaseClient.from("products").update(values).eq("id",id)
 :await supabaseClient.from("products").insert({...values,stock:0,image_url:image_url||null,active:true});
+
 if(result.error)throw result.error;
+
 showMessage("product-message",id?"Produto actualizado com sucesso.":"Produto guardado com stock zero. Registe a mercadoria em Entradas e stock.");
+
 resetProductForm();
 await loadProducts();
 await loadDashboard();
+
 }catch(err){
 showMessage("product-message","Erro: "+err.message);
 }
@@ -324,85 +456,126 @@ showMessage("product-message","Erro: "+err.message);
 
 async function loadVariants(){
 const {data,error}=await supabaseClient.from("product_variants").select("id,product_id,variant_name,size,color,price,stock,active").order("created_at",{ascending:false});
-if(error){$("variants-list").textContent="Erro: "+error.message;return}
+
+if(error){
+$("variants-list").textContent="Erro: "+error.message;
+return;
+}
+
 adminVariants=data||[];
+
 const names=Object.fromEntries(adminProducts.map(p=>[p.id,p.name]));
+
 $("variants-list").innerHTML=adminVariants.length
-?adminVariants.map(v=>`<div class="product-row"><div style="flex:1"><strong>${esc(names[v.product_id]||"Produto")}</strong><div class="muted">Tamanho: ${esc(v.size||"—")} · Cor: ${esc(v.color||"—")} · Stock: ${v.stock} · ${v.price==null?"Preço do produto":money(v.price)}</div><div class="muted">${v.active?"Activa":"Inactiva"}</div></div><button class="secondary small" onclick="toggleVariant('${v.id}',${!v.active})">${v.active?"Desactivar":"Activar"}</button></div>`).join("")
+?adminVariants.map(v=>`
+<div class="product-row">
+<div style="flex:1">
+<strong>${esc(names[v.product_id]||"Produto")}</strong>
+<div class="muted">Tamanho: ${esc(v.size||"—")} · Cor: ${esc(v.color||"—")} · Stock: ${v.stock} · ${v.price==null?"Preço do produto":money(v.price)}</div>
+<div class="muted">${v.active?"Activa":"Inactiva"}</div>
+</div>
+<button class="secondary small" onclick="toggleVariant('${v.id}',${!v.active})">${v.active?"Desactivar":"Activar"}</button>
+</div>
+`).join("")
 :'<p class="muted">Ainda não existem variantes.</p>';
+
 updateStockVariantOptions();
 }
 
 $("variant-form").addEventListener("submit",async e=>{
 e.preventDefault();
 hideMessage("variant-message");
+
 const product_id=$("variant-product").value;
 const size=$("variant-size").value.trim()||null;
 const color=$("variant-color").value.trim()||null;
 const price=$("variant-price").value===""?null:Number($("variant-price").value);
+
 if(!product_id){showMessage("variant-message","Escolha um produto.");return}
 if(size===null&&color===null){showMessage("variant-message","Indique pelo menos um tamanho ou uma cor.");return}
+
 const variant_name=[size,color].filter(Boolean).join(" / ");
-const {error}=await supabaseClient.from("product_variants").insert({product_id,size,color,variant_name,price,stock:0,active:true});
+
+const {error}=await supabaseClient.from("product_variants").insert({
+product_id,size,color,variant_name,price,stock:0,active:true
+});
+
 if(error){showMessage("variant-message","Erro: "+error.message);return}
+
 $("variant-form").reset();
 showMessage("variant-message","Variante guardada com stock zero. Registe a entrada no separador de stock.");
 await loadVariants();
-});                                                                                 
-     async function toggleVariant(id,active){
+});
+
+async function toggleVariant(id,active){
 const {error}=await supabaseClient.from("product_variants").update({active}).eq("id",id);
 if(error){alert("Erro: "+error.message);return}
 await loadVariants();
 }
 
-
 function updateStockVariantOptions(){
-  const pid=$("stock-product").value;
-  const allVariants=adminVariants.filter(v=>v.product_id===pid);
-  const list=allVariants.filter(v=>v.active);
+const pid=$("stock-product").value;
+const allVariants=adminVariants.filter(v=>v.product_id===pid);
+const list=allVariants.filter(v=>v.active);
 
-  if(allVariants.length===0){
-    $("stock-variant").innerHTML=
-      '<option value="">Produto sem variante</option>';
-  }else if(list.length===0){
-    $("stock-variant").innerHTML=
-      '<option value="">Sem variantes activas</option>';
-  }else{
-    $("stock-variant").innerHTML=
-      '<option value="">Escolher variante obrigatória</option>'+
-      list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
-  }
+if(allVariants.length===0){
+$("stock-variant").innerHTML='<option value="">Produto sem variante</option>';
+}else if(list.length===0){
+$("stock-variant").innerHTML='<option value="">Sem variantes activas</option>';
+}else{
+$("stock-variant").innerHTML=
+'<option value="">Escolher variante obrigatória</option>'+
+list.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
+}
 
-  const adjustAll=adminVariants.filter(v=>v.product_id===$("adjust-product").value);
-  const adjustList=adjustAll.filter(v=>v.active);
+const adjustAll=adminVariants.filter(v=>v.product_id===$("adjust-product").value);
+const adjustList=adjustAll.filter(v=>v.active);
 
-  if(adjustAll.length===0){
-    $("adjust-variant").innerHTML=
-      '<option value="">Produto sem variante</option>';
-  }else if(adjustList.length===0){
-    $("adjust-variant").innerHTML=
-      '<option value="">Sem variantes activas</option>';
-  }else{
-    $("adjust-variant").innerHTML=
-      '<option value="">Escolher variante obrigatória</option>'+
-      adjustList.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
-  }
+if(adjustAll.length===0){
+$("adjust-variant").innerHTML='<option value="">Produto sem variante</option>';
+}else if(adjustList.length===0){
+$("adjust-variant").innerHTML='<option value="">Sem variantes activas</option>';
+}else{
+$("adjust-variant").innerHTML=
+'<option value="">Escolher variante obrigatória</option>'+
+adjustList.map(v=>`<option value="${v.id}">${esc([v.size,v.color].filter(Boolean).join(" / ")||v.variant_name)} (stock ${v.stock})</option>`).join("");
+}
 }
 
 $("stock-product").addEventListener("change",updateStockVariantOptions);
 $("adjust-product").addEventListener("change",updateStockVariantOptions);
+
 async function loadSuppliers(){
 const {data,error}=await supabaseClient.from("suppliers").select("id,name,phone,email,address,notes,active").order("name");
-if(error){$("suppliers-list").textContent="Erro: "+error.message;return}
+
+if(error){
+$("suppliers-list").textContent="Erro: "+error.message;
+return;
+}
+
 adminSuppliers=data||[];
+
 $("suppliers-list").innerHTML=adminSuppliers.length
-?adminSuppliers.map(s=>`<div class="product-row"><div style="flex:1"><strong>${esc(s.name)}</strong><div class="muted">${esc(s.phone||"")} ${esc(s.email||"")}</div><div class="muted">${s.active?"Activo":"Inactivo"}</div></div><button class="secondary small" onclick="toggleSupplier('${s.id}',${!s.active})">${s.active?"Desactivar":"Activar"}</button></div>`).join("")
+?adminSuppliers.map(s=>`
+<div class="product-row">
+<div style="flex:1">
+<strong>${esc(s.name)}</strong>
+<div class="muted">${esc(s.phone||"")} ${esc(s.email||"")}</div>
+<div class="muted">${s.active?"Activo":"Inactivo"}</div>
+</div>
+<button class="secondary small" onclick="toggleSupplier('${s.id}',${!s.active})">${s.active?"Desactivar":"Activar"}</button>
+</div>
+`).join("")
 :'<p class="muted">Ainda não existem fornecedores.</p>';
-$("stock-supplier").innerHTML='<option value="">Não especificado</option>'+adminSuppliers.filter(s=>s.active).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
+
+$("stock-supplier").innerHTML=
+'<option value="">Não especificado</option>'+
+adminSuppliers.filter(s=>s.active).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("");
 }
 
 $("supplier-form").addEventListener("submit",async e=>{
 e.preventDefault();
+
 const values={
 name:$("supplier-name").value.trim(),
 phone:$("supplier-phone").value.trim()||null,
@@ -410,8 +583,11 @@ email:$("supplier-email").value.trim()||null,
 address:$("supplier-address").value.trim()||null,
 notes:$("supplier-notes").value.trim()||null
 };
+
 const {error}=await supabaseClient.from("suppliers").insert(values);
+
 if(error){showMessage("supplier-message","Erro: "+error.message);return}
+
 $("supplier-form").reset();
 showMessage("supplier-message","Fornecedor guardado.");
 await loadSuppliers();
@@ -435,23 +611,24 @@ const productVariants=adminVariants.filter(v=>v.product_id===product);
 const activeVariants=productVariants.filter(v=>v.active);
 
 if(productVariants.length>0&&!variant){
-  showMessage("stock-message","Este produto tem variantes. Seleccione obrigatoriamente o tamanho e a cor.");
-  return;
+showMessage("stock-message","Este produto tem variantes. Seleccione obrigatoriamente o tamanho e a cor.");
+return;
 }
 
-if(productVariants.length>0&&(!activeVariants.some(v=>v.id===variant))){
-  showMessage("stock-message","Seleccione uma variante activa e válida.");
-  return;
+if(productVariants.length>0&&!activeVariants.some(v=>v.id===variant)){
+showMessage("stock-message","Seleccione uma variante activa e válida.");
+return;
 }
 
 const quantity=Number($("stock-quantity").value);
-  
 const cost=Number($("stock-cost").value);
 const date=$("stock-date").value;
+
 if(!product||!Number.isInteger(quantity)||quantity<=0||!Number.isFinite(cost)||cost<0||!date){
 showMessage("stock-message","Preencha correctamente produto, quantidade, custo e data.");
 return;
 }
+
 const args={
 p_product_id:product,
 p_quantity:quantity,
@@ -462,16 +639,21 @@ p_supplier:null,
 p_entry_date:new Date(date+"T12:00:00").toISOString(),
 p_notes:$("stock-notes").value.trim()||null
 };
+
 const {error}=await supabaseClient.rpc("register_stock_entry",args);
+
 if(error){showMessage("stock-message","Erro ao registar entrada: "+error.message);return}
+
 $("stock-form").reset();
 $("stock-date").value=new Date().toISOString().slice(0,10);
 showMessage("stock-message","Entrada registada e stock actualizado com sucesso.");
+
 await loadProducts();
 await loadVariants();
 await loadMovements();
 });
-  $("adjustment-form").addEventListener("submit",async e=>{
+
+$("adjustment-form").addEventListener("submit",async e=>{
 e.preventDefault();
 hideMessage("adjustment-message");
 
@@ -485,23 +667,23 @@ const productVariants=adminVariants.filter(v=>v.product_id===product);
 const activeVariants=productVariants.filter(v=>v.active);
 
 if(!product){
-  showMessage("adjustment-message","Seleccione um produto.");
-  return;
+showMessage("adjustment-message","Seleccione um produto.");
+return;
 }
 
 if(productVariants.length>0&&!variant){
-  showMessage("adjustment-message","Seleccione obrigatoriamente o tamanho e a cor.");
-  return;
+showMessage("adjustment-message","Seleccione obrigatoriamente o tamanho e a cor.");
+return;
 }
 
 if(productVariants.length>0&&!activeVariants.some(v=>v.id===variant)){
-  showMessage("adjustment-message","Seleccione uma variante activa e válida.");
-  return;
+showMessage("adjustment-message","Seleccione uma variante activa e válida.");
+return;
 }
 
 if(!type||!Number.isInteger(quantity)||quantity<=0||!reason){
-  showMessage("adjustment-message","Preencha correctamente todos os campos.");
-  return;
+showMessage("adjustment-message","Preencha correctamente todos os campos.");
+return;
 }
 
 const args={
@@ -515,19 +697,17 @@ p_variant_id:variant
 const {data,error}=await supabaseClient.rpc("adjust_variant_stock",args);
 
 if(error){
-  showMessage("adjustment-message","Erro ao ajustar stock: "+error.message);
-  return;
+showMessage("adjustment-message","Erro ao ajustar stock: "+error.message);
+return;
 }
 
 $("adjustment-form").reset();
-
 showMessage("adjustment-message",data?.message||"Ajuste de stock registado com sucesso.");
 
 await loadProducts();
 await loadVariants();
 await loadMovements();
 });
-
 
 async function loadMovements(){
 const {data,error}=await supabaseClient
@@ -556,73 +736,88 @@ $("movements-list").innerHTML=data?.length
 <td>${esc(m.notes||"—")}</td>
 </tr>`).join("")
 :'<tr><td colspan="8">Ainda não existem movimentos.</td></tr>';
-  }
-    async function loadOrders(){
+}
+
+async function loadOrders(){
 const body=$("orders-list");
 body.innerHTML='<tr><td colspan="7">A carregar...</td></tr>';
-const {data,error}=await supabaseClient.from("orders").select("id,order_reference,customer_name,customer_phone,total,payment_status,order_status,payment_method,created_at").order("created_at",{ascending:false}).limit(100);
+
+const {data,error}=await supabaseClient.from("orders")
+.select("id,order_reference,customer_name,customer_phone,total,payment_status,order_status,payment_method,created_at")
+.order("created_at",{ascending:false}).limit(100);
+
 if(error){body.innerHTML=`<tr><td colspan="7">Erro: ${esc(error.message)}</td></tr>`;return}
 if(!data?.length){body.innerHTML='<tr><td colspan="7">Ainda não existem encomendas.</td></tr>';return}
+
 const ids=data.map(o=>o.id);
-const {data:items,error:itemError}=await supabaseClient.from("order_items").select("order_id,product_name,quantity,variant_size,variant_color").in("order_id",ids);
+
+const {data:items,error:itemError}=await supabaseClient.from("order_items")
+.select("order_id,product_name,quantity,variant_size,variant_color").in("order_id",ids);
+
 if(itemError)console.warn(itemError);
+
 const grouped={};
 (items||[]).forEach(i=>(grouped[i.order_id]??=[]).push(i));
+
 body.innerHTML=data.map(o=>{
 const lines=(grouped[o.id]||[]).map(i=>`${esc(i.product_name)} × ${i.quantity}${i.variant_size||i.variant_color?" ("+esc([i.variant_size,i.variant_color].filter(Boolean).join(" / "))+")":""}`).join("<br>")||"—";
-const actions = o.payment_status === "Pendente" && o.order_status === "Pendente"
-  ? `<button class="primary small" onclick="confirmPayment('${o.id}')">Confirmar pagamento</button>
-     <button class="danger small" onclick="cancelOrder('${o.id}')">Cancelar encomenda</button>`
-  : o.payment_status === "Pago"
-    ? "<span class='muted'>Pago</span>"
-    : "<span class='muted'>Sem acções disponíveis</span>";
+
+const actions=o.payment_status==="Pendente"&&o.order_status==="Pendente"
+?`<button class="primary small" onclick="confirmPayment('${o.id}')">Confirmar pagamento</button>
+<button class="danger small" onclick="cancelOrder('${o.id}')">Cancelar encomenda</button>`
+:o.payment_status==="Pago"
+?"<span class='muted'>Pago</span>"
+:"<span class='muted'>Sem acções disponíveis</span>";
 
 return `<tr>
-  <td>${esc(o.order_reference||o.id)}</td>
-  <td>${esc(o.customer_name)}<br>${esc(o.customer_phone)}</td>
-  <td>${lines}</td>
-  <td>${money(o.total)}</td>
-  <td>${esc(o.payment_status)}<br><span class="muted">${esc(o.payment_method||"")}</span></td>
-  <td>${esc(o.order_status)}</td>
-  <td><div class="actions">${actions}</div></td>
+<td>${esc(o.order_reference||o.id)}</td>
+<td>${esc(o.customer_name)}<br>${esc(o.customer_phone)}</td>
+<td>${lines}</td>
+<td>${money(o.total)}</td>
+<td>${esc(o.payment_status)}<br><span class="muted">${esc(o.payment_method||"")}</span></td>
+<td>${esc(o.order_status)}</td>
+<td><div class="actions">${actions}</div></td>
 </tr>`;
 }).join("");
 }
 
 async function confirmPayment(id){
 if(!confirm("Confirmas que recebeste o pagamento? Esta acção actualiza o stock."))return;
+
 const {error}=await supabaseClient.rpc("confirm_order_payment",{p_order_id:id});
+
 if(error){showMessage("orders-message","Não foi possível confirmar: "+error.message);return}
+
 showMessage("orders-message","Pagamento confirmado e stock actualizado.");
 await loadOrders();
 await loadDashboard();
 }
-  async function cancelOrder(id){
-  if(!confirm("Queres cancelar esta encomenda? A reserva de stock será libertada e o stock não será descontado.")) return;
 
-  hideMessage("orders-message");
+async function cancelOrder(id){
+if(!confirm("Queres cancelar esta encomenda? A reserva de stock será libertada e o stock não será descontado."))return;
 
-  const {data,error}=await supabaseClient.rpc("cancel_guest_order",{
-    p_order_id:id
-  });
+hideMessage("orders-message");
 
-  if(error){
-    showMessage("orders-message","Não foi possível cancelar: "+error.message);
-    return;
-  }
+const {data,error}=await supabaseClient.rpc("cancel_guest_order",{p_order_id:id});
 
-  if(!data || data.success !== true){
-    showMessage("orders-message","A encomenda não foi cancelada.");
-    return;
-  }
+if(error){
+showMessage("orders-message","Não foi possível cancelar: "+error.message);
+return;
+}
 
-  showMessage("orders-message","Encomenda cancelada e reserva de stock libertada com sucesso.");
-  await loadOrders();
-  await loadDashboard();
-  }
+if(!data||data.success!==true){
+showMessage("orders-message","A encomenda não foi cancelada.");
+return;
+}
+
+showMessage("orders-message","Encomenda cancelada e reserva de stock libertada com sucesso.");
+await loadOrders();
+await loadDashboard();
+}
 
 $("expense-form").addEventListener("submit",async e=>{
 e.preventDefault();
+
 const args={
 p_description:$("expense-description").value.trim(),
 p_category:$("expense-category").value,
@@ -631,29 +826,54 @@ p_expense_date:$("expense-date").value,
 p_payment_method:$("expense-payment").value||null,
 p_notes:$("expense-notes").value.trim()||null
 };
+
 const {error}=await supabaseClient.rpc("register_expense",args);
+
 if(error){showMessage("expense-message","Erro: "+error.message);return}
+
 $("expense-form").reset();
 showMessage("expense-message","Despesa registada com sucesso.");
 });
 
 function setReportPeriod(period){
 const now=new Date(),end=new Date(now),start=new Date(now);
+
 if(period==="week"){const day=(now.getDay()+6)%7;start.setDate(now.getDate()-day)}
 if(period==="month")start.setDate(1);
-if(period==="year"){start.setMonth(0,1)}
-const fmt=d=>{const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);return local.toISOString().slice(0,10)};
+if(period==="year")start.setMonth(0,1);
+
+const fmt=d=>{
+const local=new Date(d.getTime()-d.getTimezoneOffset()*60000);
+return local.toISOString().slice(0,10);
+};
+
 $("report-start").value=fmt(start);
 $("report-end").value=fmt(end);
 }
 
 async function loadReport(){
 hideMessage("report-message");
-const start=$("report-start").value,end=$("report-end").value;
-if(!start||!end||start>end){showMessage("report-message","Escolha um intervalo de datas válido.");return}
-const {data,error}=await supabaseClient.rpc("get_financial_report",{p_start_date:start,p_end_date:end});
-if(error){showMessage("report-message","Erro ao consultar relatório: "+error.message);return}
+
+const start=$("report-start").value;
+const end=$("report-end").value;
+
+if(!start||!end||start>end){
+showMessage("report-message","Escolha um intervalo de datas válido.");
+return;
+}
+
+const {data,error}=await supabaseClient.rpc("get_financial_report",{
+p_start_date:start,
+p_end_date:end
+});
+
+if(error){
+showMessage("report-message","Erro ao consultar relatório: "+error.message);
+return;
+}
+
 const r=data||{};
+
 const fields=[
 ["Vendas recebidas",r.sales_total,true],
 ["Encomendas pagas",r.paid_orders,false],
@@ -664,16 +884,21 @@ const fields=[
 ["Lucro bruto",r.gross_profit,true],
 ["Lucro líquido",r.net_profit,true]
 ];
-$("report-results").innerHTML=fields.map(([l,v,m])=>`<div class="stat">${l}<strong>${v==null?"Por apurar":m?money(v):v}</strong></div>`).join("")+`<div class="stat">Situação<strong style="font-size:15px">${esc(r.profit_status||"Disponível")}</strong></div>`;
+
+$("report-results").innerHTML=fields.map(([l,v,m])=>
+`<div class="stat">${l}<strong>${v==null?"Por apurar":m?money(v):v}</strong></div>`
+).join("")+
+`<div class="stat">Situação<strong style="font-size:15px">${esc(r.profit_status||"Disponível")}</strong></div>`;
 }
 
 $("stock-date").value=new Date().toISOString().slice(0,10);
-checkAdmin().catch(err=>showMessage("login-message","Erro ao verificar a sessão: "+(err?.message||String(err))));
+
+checkAdmin().catch(err=>
+showMessage("login-message","Erro ao verificar a sessão: "+(err?.message||String(err)))
+);
 </script>
 </body>
 </html>
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
