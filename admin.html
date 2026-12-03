@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt">
 <head>
@@ -70,7 +71,8 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 <label>Descrição</label><textarea id="product-description" rows="3"></textarea>
 <label>Categoria</label><select id="product-category"><option value="">Sem categoria</option></select>
 <div class="form-grid"><div><label>Preço de venda (Kz)</label><input id="product-price" type="number" min="0" step="0.01" required></div>
-<div><label>Fotografia (JPG, PNG ou WEBP; máximo 5 MB)</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"></div></div>\n<div style="margin-top:12px"><label>Vídeo do produto (MP4; máximo 50 MB)</label><input id="product-video" type="file" accept="video/mp4"><p class="section-note">Opcional. O vídeo ficará disponível para os clientes na página da loja.</p><label id="remove-video-wrap" class="hidden" style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="product-video-remove" type="checkbox" style="width:auto;margin:0"> Remover o vídeo actual</label><div id="current-product-video" class="muted"></div></div>
+<div><label>Fotografia (JPG, PNG ou WEBP; máximo 5 MB)</label><input id="product-image" type="file" accept="image/jpeg,image/png,image/webp"></div></div>
+<div style="margin-top:12px"><label>Vídeo do produto (MP4; máximo 50 MB)</label><input id="product-video" type="file" accept="video/mp4"><p class="section-note">Opcional. O vídeo ficará disponível para os clientes na página da loja.</p><label id="remove-video-wrap" class="hidden" style="display:flex;align-items:center;gap:8px;margin:8px 0"><input id="product-video-remove" type="checkbox" style="width:auto;margin:0"> Remover o vídeo actual</label><div id="current-product-video" class="muted"></div></div>
 <label style="display:flex;align-items:center;gap:8px;margin:8px 0 14px"><input id="product-featured" type="checkbox" style="width:auto;margin:0"> Destacar produto</label>
 <p class="section-note">O stock não é inserido neste formulário. Registe-o em “Entradas e stock” para manter os custos e relatórios correctos.</p>
 <div class="actions"><button class="primary" type="submit">Guardar produto</button><button class="secondary hidden" id="cancel-product-edit" type="button" onclick="resetProductForm()">Cancelar edição</button></div>
@@ -256,7 +258,7 @@ $("stock-product").innerHTML=opts;
 $("adjust-product").innerHTML=opts;
 }
 function renderAdminProducts(){const q=$("product-search").value.trim().toLowerCase();const rows=adminProducts.filter(p=>p.name.toLowerCase().includes(q));if(!rows.length){$("admin-products-list").innerHTML='<p class="muted">Ainda não existem produtos registados.</p>';return}
-$("admin-products-list").innerHTML=rows.map(p=>`<div class="product-row">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'<div style="width:58px;height:65px;background:#eee"></div>'}<div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${money(p.price)} · Stock: ${p.stock}</div><div class="muted">${p.active?"Activo":"Inactivo"}${p.featured?" · Destaque":""}${p.video_url?" · Vídeo":""}</div></div><div class="actions"><button class="secondary small" onclick="editProduct('${p.id}')">Editar</button><button class="secondary small" onclick="toggleProduct('${p.id}',${!p.active})">${p.active?"Desactivar":"Activar"}</button><button class="danger small" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div>`).join("")}
+    $("admin-products-list").innerHTML=rows.map(p=>`<div class="product-row">${p.image_url?`<img src="${esc(p.image_url)}" alt="">`:'<div style="width:58px;height:65px;background:#eee"></div>'}<div style="flex:1"><strong>${esc(p.name)}</strong><div class="muted">${money(p.price)} · Stock: ${p.stock}</div><div class="muted">${p.active?"Activo":"Inactivo"}${p.featured?" · Destaque":""}${p.video_url?" · Vídeo":""}</div></div><div class="actions"><button class="secondary small" onclick="editProduct('${p.id}')">Editar</button><button class="secondary small" onclick="toggleProduct('${p.id}',${!p.active})">${p.active?"Desactivar":"Activar"}</button><button class="danger small" onclick="deleteProduct('${p.id}')">Eliminar</button></div></div>`).join("")}
 function resetProductForm(){$("product-form").reset();$("product-id").value="";$("product-form-title").textContent="Adicionar produto";$("cancel-product-edit").classList.add("hidden");$("remove-video-wrap").classList.add("hidden");$("current-product-video").textContent=""}
 async function editProduct(id){const p=adminProducts.find(x=>x.id===id);if(!p)return;$("product-id").value=p.id;$("product-name").value=p.name;$("product-description").value=p.description||"";$("product-category").value=p.category_id||"";$("product-price").value=p.price;$("product-featured").checked=!!p.featured;$("product-video").value="";$("product-video-remove").checked=false;$("remove-video-wrap").classList.toggle("hidden",!p.video_url);$("current-product-video").textContent=p.video_url?"Este produto já tem um vídeo. Escolha outro ficheiro para substituir ou marque a opção para o remover.":"";$("product-form-title").textContent="Editar produto";$("cancel-product-edit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"})}
 async function toggleProduct(id,active){if(!confirm(active?"Activar este produto?":"Desactivar este produto?"))return;const {error}=await supabaseClient.from("products").update({active}).eq("id",id);if(error){alert("Não foi possível actualizar: "+error.message);return}await loadProducts()}
@@ -291,9 +293,12 @@ const id=$("product-id").value;
 const name=$("product-name").value.trim();
 const price=Number($("product-price").value);
 const file=$("product-image").files[0];
+const videoFile=$("product-video").files[0];
 if(!name||!Number.isFinite(price)||price<0)throw Error("Verifique o nome e o preço.");
 let image_url=undefined;
+let video_url=undefined;
 if(file)image_url=await uploadProductImage(file);
+if(videoFile)video_url=await uploadProductVideo(videoFile);
 const values={
 name,
 description:$("product-description").value.trim(),
@@ -302,6 +307,8 @@ price,
 featured:$("product-featured").checked
 };
 if(image_url)values.image_url=image_url;
+if(video_url)values.video_url=video_url;
+if(id && $("product-video-remove").checked)values.video_url=null;
 const result=id
 ?await supabaseClient.from("products").update(values).eq("id",id)
 :await supabaseClient.from("products").insert({...values,stock:0,image_url:image_url||null,active:true});
@@ -341,9 +348,8 @@ if(error){showMessage("variant-message","Erro: "+error.message);return}
 $("variant-form").reset();
 showMessage("variant-message","Variante guardada com stock zero. Registe a entrada no separador de stock.");
 await loadVariants();
-});
-
-async function toggleVariant(id,active){
+});                                                                                 
+     async function toggleVariant(id,active){
 const {error}=await supabaseClient.from("product_variants").update({active}).eq("id",id);
 if(error){alert("Erro: "+error.message);return}
 await loadVariants();
@@ -550,10 +556,8 @@ $("movements-list").innerHTML=data?.length
 <td>${esc(m.notes||"—")}</td>
 </tr>`).join("")
 :'<tr><td colspan="8">Ainda não existem movimentos.</td></tr>';
-}
-
-
-async function loadOrders(){
+  }
+    async function loadOrders(){
 const body=$("orders-list");
 body.innerHTML='<tr><td colspan="7">A carregar...</td></tr>';
 const {data,error}=await supabaseClient.from("orders").select("id,order_reference,customer_name,customer_phone,total,payment_status,order_status,payment_method,created_at").order("created_at",{ascending:false}).limit(100);
@@ -668,15 +672,6 @@ checkAdmin().catch(err=>showMessage("login-message","Erro ao verificar a sessão
 </script>
 </body>
 </html>
-
-
-
-  
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
-
-
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
@@ -757,3 +752,65 @@ checkAdmin().catch(err=>showMessage("login-message","Erro ao verificar a sessão
 
 
   
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
