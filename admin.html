@@ -46,6 +46,7 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 <nav class="tabs">
 <button class="active" onclick="showTab('dashboard',this)">Resumo</button>
 <button onclick="showTab('products',this)">Produtos</button>
+ <button onclick="showTab('categories',this)">Categorias</button>
 <button onclick="showTab('variants',this)">Tamanhos e cores</button>
 <button onclick="showTab('stock',this)">Entradas e stock</button>
 <button onclick="showTab('suppliers',this)">Fornecedores</button>
@@ -80,7 +81,34 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
 <div class="panel"><h2>Produtos registados</h2><input id="product-search" placeholder="Pesquisar produto..." oninput="renderAdminProducts()">
 <div id="admin-products-list">A carregar...</div></div>
 </section>
+<section id="tab-categories" class="tab-content hidden">
+  <div class="panel">
+    <h2>Gestão de categorias</h2>
+    <p>Adiciona e organiza as categorias da loja.</p>
 
+    <form id="category-form">
+      <input type="hidden" id="category-id">
+
+      <label for="category-name">Nome da categoria</label>
+      <input
+        type="text"
+        id="category-name"
+        placeholder="Ex.: Vestidos"
+        required
+      >
+
+      <button type="submit">Guardar categoria</button>
+      <button type="button" class="secondary" onclick="resetCategoryForm()">Limpar</button>
+
+      <p id="category-message"></p>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Categorias registadas</h2>
+    <div id="categories-list"></div>
+  </div>
+</section>
 <section id="tab-variants" class="tab-content hidden">
 <div class="panel"><h2>Adicionar tamanho ou cor</h2><p class="section-note">Cada combinação de tamanho e cor tem o seu próprio stock. O stock inicial da variante começa em zero.</p>
 <form id="variant-form"><div class="form-grid"><div><label>Produto</label><select id="variant-product" required></select></div>
@@ -215,7 +243,7 @@ function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&l
 function dateLocal(d){const x=new Date(d);return x.toLocaleString("pt-PT")}
 async function showTab(name,btn){document.querySelectorAll(".tab-content").forEach(x=>x.classList.add("hidden"));$("tab-"+name).classList.remove("hidden");document.querySelectorAll(".tabs button").forEach(x=>x.classList.remove("active"));btn.classList.add("active");
 if(name==="orders")await loadOrders();
-if(name==="products")await loadProducts();
+if(name==="products")await loadProducts(); if(name==="categories")await loadCategories();
 if(name==="variants"){await loadProducts();await loadVariants()}
 if(name==="stock"){await loadProducts();await loadVariants();await loadSuppliers();await loadMovements()}
 if(name==="suppliers")await loadSuppliers()}
@@ -236,7 +264,7 @@ const originalText=button.textContent;
 button.disabled=true;button.textContent="A entrar...";
 try{
 if(!supabaseClient)throw new Error("A biblioteca de autenticação não carregou. Verifique a ligação à internet e actualize a página.");
-const {error}=await supabaseClient.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});
+const {error}=await
 if(error)throw error;
 await checkAdmin();
 }catch(err){
@@ -248,14 +276,161 @@ button.disabled=false;button.textContent=originalText;
 }
 });
 async function logout(){await supabaseClient.auth.signOut();location.reload()}
-async function loadDashboard(){const [p,o,c,s]=await Promise.all([supabaseClient.from("products").select("id",{count:"exact",head:true}),supabaseClient.from("orders").select("id",{count:"exact",head:true}),supabaseClient.from("categories").select("id",{count:"exact",head:true}),supabaseClient.from("suppliers").select("id",{count:"exact",head:true})]);$("count-products").textContent=p.error?"—":p.count;$("count-orders").textContent=o.error?"—":o.count;$("count-categories").textContent=c.error?"—":c.count;$("count-suppliers").textContent=s.error?"—":s.count;await Promise.all([loadCategories(),loadProducts(),loadSuppliers()])}
-async function loadCategories(){const {data,error}=await supabaseClient.from("categories").select("id,name").eq("active",true).order("name");if(error){console.error(error);return}adminCategories=data||[];$("product-category").innerHTML='<option value="">Sem categoria</option>'+adminCategories.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("")}
-async function loadProducts(){const {data,error}=await supabaseClient.from("products").select("id,name,description,price,stock,image_url,video_url,gallery_urls,category_id,active,featured").order("created_at",{ascending:false});if(error){$("admin-products-list").textContent="Erro ao carregar produtos: "+error.message;return}adminProducts=data||[];renderAdminProducts();fillProductSelects()}
+
+async function loadDashboard(){
+  const [p,o,c,s]=await Promise.all([
+    supabaseClient.from("products").select("id",{count:"exact",head:true}),
+    supabaseClient.from("orders").select("id",{count:"exact",head:true}),
+    supabaseClient.from("categories").select("id",{count:"exact",head:true}),
+    supabaseClient.from("suppliers").select("id",{count:"exact",head:true})
+  ]);
+
+  $("count-products").textContent=p.error?"—":p.count;
+  $("count-orders").textContent=o.error?"—":o.count;
+  $("count-categories").textContent=c.error?"—":c.count;
+  $("count-suppliers").textContent=s.error?"—":s.count;
+
+  await Promise.all([loadCategories(),loadProducts(),loadSuppliers()]);
+}
+
+async function loadCategories(){
+  const {data,error}=await supabaseClient
+    .from("categories")
+    .select("id,name,active")
+    .order("name");
+
+  if(error){
+    console.error(error);
+    return;
+  }
+
+  adminCategories=data||[];
+
+  const activeCategories=adminCategories.filter(c=>c.active);
+
+  $("product-category").innerHTML=
+    '<option value="">Sem categoria</option>'+
+    activeCategories.map(c=>
+      `<option value="${c.id}">${esc(c.name)}</option>`
+    ).join("");
+
+  renderCategories();
+}
+
+supabaseClient.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});
+function renderCategories(){
+  const container=$("categories-list");
+
+  if(!adminCategories.length){
+    container.innerHTML="<p>Ainda não existem categorias registadas.</p>";
+    return;
+  }
+
+  container.innerHTML=adminCategories.map(c=>`
+    <div class="panel">
+      <div>
+        <strong>${esc(c.name)}</strong>
+        <span>${c.active?"Activa":"Desactivada"}</span>
+      </div>
+
+      <button onclick="editCategory('${c.id}')">Editar</button>
+      <button class="secondary" onclick="toggleCategory('${c.id}',${c.active})">
+        ${c.active?"Desactivar":"Activar"}
+      </button>
+    </div>
+  `).join("");
+}
+ function resetCategoryForm(){
+  $("category-form").reset();
+  $("category-id").value="";
+  $("category-message").textContent="";
+}
+
+function editCategory(id){
+  const category=adminCategories.find(c=>c.id===id);
+  if(!category)return;
+
+  $("category-id").value=category.id;
+  $("category-name").value=category.name;
+  $("category-message").textContent="A editar categoria: "+category.name;
+
+  $("category-form").scrollIntoView({behavior:"smooth"});
+}
+
+async function toggleCategory(id,currentStatus){
+  const {error}=await supabaseClient
+    .from("categories")
+    .update({active:!currentStatus})
+    .eq("id",id);
+
+  if(error){
+    alert("Erro ao actualizar categoria: "+error.message);
+    return;
+  }
+
+  await loadCategories();
+  await loadDashboard();
+}
+
+$("category-form").addEventListener("submit",async function(e){
+  e.preventDefault();
+
+  const id=$("category-id").value;
+  const name=$("category-name").value.trim();
+  const message=$("category-message");
+
+  if(!name){
+    message.textContent="Introduz o nome da categoria.";
+    return;
+  }
+
+  let result;
+
+  if(id){
+    result=await supabaseClient
+      .from("categories")
+      .update({name:name})
+      .eq("id",id);
+  }else{
+    result=await supabaseClient
+      .from("categories")
+      .insert({name:name,active:true});
+  }
+
+  if(result.error){
+    message.textContent="Erro: "+result.error.message;
+    return;
+  }
+
+  message.textContent="Categoria guardada com sucesso!";
+  resetCategoryForm();
+
+  await loadCategories();
+  await loadDashboard();
+});
+async function loadProducts(){
+  const {data,error}=await supabaseClient
+    .from("products")
+    .select("id,name,description,price,stock,image_url,video_url,gallery_urls,category_id,active,featured")
+    .order("created_at",{ascending:false});
+
+  if(error){
+    $("admin-products-list").textContent="Erro ao carregar produtos: "+error.message;
+    return;
+  }
+
+  adminProducts=data||[];
+  renderAdminProducts();
+  fillProductSelects();
+}
+
 function fillProductSelects(){
-const opts='<option value="">Escolher produto</option>'+adminProducts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
-$("variant-product").innerHTML=opts;
-$("stock-product").innerHTML=opts;
-$("adjust-product").innerHTML=opts;
+  const opts='<option value="">Escolher produto</option>'+
+    adminProducts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
+
+  $("variant-product").innerHTML=opts;
+  $("stock-product").innerHTML=opts;
+  $("adjust-product").innerHTML=opts;
 }
 function renderAdminProducts(){
 const q=$("product-search").value.trim().toLowerCase();
