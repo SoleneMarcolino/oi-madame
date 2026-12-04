@@ -223,7 +223,32 @@
     .size-choice.selected { background:var(--primary); color:#fff; border-color:var(--primary); }
     .size-choice:disabled { opacity:.35; text-decoration:line-through; cursor:not-allowed; }
     .variant-hint { min-height:17px; font-size:12px; color:var(--muted); margin:7px 0; }
-\n    .add-button {
+\n
+    .product-card-open { display:block; width:100%; padding:0; border:0; background:#fff; text-align:left; color:inherit; }
+    .product-card-open .product-image, .product-card-open .no-image { width:100%; }
+    .detail-overlay { position:fixed; inset:0; z-index:100; background:rgba(0,0,0,.62); display:none; overflow-y:auto; padding:18px; }
+    .detail-overlay.open { display:block; }
+    .detail-panel { position:relative; width:min(100%,960px); margin:20px auto; background:#fff; border-radius:8px; overflow:hidden; }
+    .detail-close { position:absolute; z-index:3; right:12px; top:12px; width:40px; height:40px; border:0; border-radius:50%; background:rgba(255,255,255,.94); font-size:25px; }
+    .detail-layout { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr); }
+    .detail-media { padding:18px; background:#faf8f6; }
+    .detail-main-image { width:100%; aspect-ratio:4/5; object-fit:contain; display:block; background:#f4f1ee; }
+    .detail-main-video { width:100%; max-height:620px; aspect-ratio:4/5; object-fit:contain; background:#111; display:block; }
+    .detail-arrows { display:flex; justify-content:space-between; gap:12px; margin-top:10px; }
+    .detail-arrows button, .detail-thumb { border:1px solid var(--border); background:white; padding:9px 13px; border-radius:4px; }
+    .detail-thumbs { display:flex; gap:8px; overflow-x:auto; padding:12px 0 2px; }
+    .detail-thumb { flex:0 0 62px; padding:2px; }
+    .detail-thumb.active { border:2px solid var(--accent); }
+    .detail-thumb img { width:56px; height:70px; object-fit:cover; display:block; }
+    .detail-info { padding:28px 24px; }
+    .detail-info h2 { font-family:Georgia,serif; font-size:27px; margin:8px 0 12px; }
+    .detail-description { color:var(--muted); line-height:1.65; white-space:pre-line; }
+    .detail-stock { font-size:13px; color:var(--muted); margin:12px 0; }
+    .detail-add { width:100%; padding:15px; margin-top:18px; background:var(--primary); color:white; border:0; border-radius:4px; }
+    .detail-add:disabled { background:#aaa; }
+    @media(max-width:700px) { .detail-overlay { padding:0; } .detail-panel { margin:0 auto; min-height:100vh; border-radius:0; } .detail-layout { grid-template-columns:1fr; } .detail-media { padding:0 0 12px; } .detail-main-image,.detail-main-video { max-height:68vh; aspect-ratio:4/5; } .detail-info { padding:20px; } }
+
+    .add-button {
       width: 100%;
       padding: 11px;
       background: var(--primary);
@@ -396,6 +421,21 @@
     </div>
   </section>
 
+
+  <section class="detail-overlay" id="product-detail" aria-hidden="true">
+    <div class="detail-panel">
+      <button class="detail-close" type="button" onclick="closeProductDetails()" aria-label="Fechar">×</button>
+      <div class="detail-layout">
+        <div class="detail-media">
+          <div id="detail-main-media"></div>
+          <div class="detail-arrows"><button type="button" onclick="changeDetailMedia(-1)">‹ Anterior</button><button type="button" onclick="changeDetailMedia(1)">Seguinte ›</button></div>
+          <div class="detail-thumbs" id="detail-thumbs"></div>
+        </div>
+        <div class="detail-info" id="detail-info"></div>
+      </div>
+    </div>
+  </section>
+
   <section class="cart-panel" id="carrinho">
     <h2 class="section-title">O meu carrinho</h2>
     <div id="cart-items">
@@ -489,7 +529,7 @@
   async function loadStore() {
     const productsResult = await supabaseClient
       .from("products")
-      .select("id,name,description,price,stock,image_url,video_url,category_id,active,featured")
+      .select("id,name,description,price,stock,image_url,video_url,gallery_urls,category_id,active,featured")
       .eq("active", true)
       .order("created_at", { ascending: false });
 
@@ -556,6 +596,9 @@
   }
 
   const selectedVariants = {};
+  let currentDetailProductId = null;
+  let currentDetailMedia = [];
+  let currentDetailMediaIndex = 0;
 
   const colorPalette = {
     "preto":"#211f20","black":"#211f20",
@@ -582,98 +625,132 @@
         (product.description || "").toLowerCase().includes(search);
       return matchesCategory && matchesSearch;
     });
-
     container.innerHTML = "";
     if (!filtered.length) {
       container.innerHTML = '<div class="empty">Não encontrámos produtos nesta pesquisa.</div>';
       return;
     }
-
     filtered.forEach(product => {
       const variants = allVariants.filter(v => v.product_id === product.id);
-      const colors = [...new Set(variants.map(v => v.color).filter(Boolean))];
-      const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
-      const hasVariants = variants.length > 0;
-      const availableStock = hasVariants
+      const availableStock = variants.length
         ? variants.reduce((sum, v) => sum + Number(v.stock || 0), 0)
         : Number(product.stock || 0);
-
-      if (!selectedVariants[product.id]) selectedVariants[product.id] = { color: "", size: "" };
-      const selected = selectedVariants[product.id];
-
-      // Se só existir uma opção de uma dimensão, selecciona-a automaticamente.
-      if (colors.length === 1 && !selected.color) selected.color = colors[0];
-      if (sizes.length === 1 && !selected.size) selected.size = sizes[0];
-
-      const matching = variants.filter(v =>
-        (!selected.color || v.color === selected.color) &&
-        (!selected.size || v.size === selected.size)
-      );
-      const chosen = matching.length === 1 ? matching[0] : null;
       const image = product.image_url
         ? `<img class="product-image" src="${escapeHTML(product.image_url)}" alt="${escapeHTML(product.name)}" loading="lazy">`
         : `<div class="no-image">Oi Madame</div>`;
-
-      const colorHTML = colors.length ? `
-        <div class="variant-group">
-          <span class="variant-label">Escolha a cor</span>
-          <div class="color-options">
-            ${colors.map(c => {
-              const colorHasStock = variants.some(v => v.color === c && Number(v.stock) > 0);
-              return `<button type="button" class="color-choice ${selected.color === c ? "selected" : ""}"
-                style="background:${escapeHTML(colorValue(c))}" title="${escapeHTML(c)}" aria-label="${escapeHTML(c)}"
-                data-kind="color" data-value="${escapeHTML(c)}" ${colorHasStock ? "" : "disabled"}></button>`;
-            }).join("")}
-          </div>
-          <div class="variant-hint">${selected.color ? escapeHTML(selected.color) : "Nenhuma cor seleccionada"}</div>
-        </div>` : "";
-
-      const sizeHTML = sizes.length ? `
-        <div class="variant-group">
-          <span class="variant-label">Escolha o tamanho</span>
-          <div class="size-options">
-            ${sizes.map(sz => {
-              const sizeHasStock = variants.some(v =>
-                v.size === sz && (!selected.color || v.color === selected.color) && Number(v.stock) > 0
-              );
-              return `<button type="button" class="size-choice ${selected.size === sz ? "selected" : ""}"
-                data-kind="size" data-value="${escapeHTML(sz)}" ${sizeHasStock ? "" : "disabled"}>${escapeHTML(sz)}</button>`;
-            }).join("")}
-          </div>
-        </div>` : "";
-
-      let variantPrice = product.price;
-      if (chosen && chosen.price != null) variantPrice = chosen.price;
-      const canAdd = hasVariants
-        ? !!chosen && Number(chosen.stock) > 0
-        : Number(product.stock) > 0;
-
       const card = document.createElement("article");
       card.className = "product";
       card.innerHTML = `
-        ${image}
-        ${product.video_url ? `<video class="product-video" controls playsinline preload="metadata" aria-label="Vídeo de ${escapeHTML(product.name)}"><source src="${escapeHTML(product.video_url)}" type="video/mp4">O seu navegador não suporta vídeo.</video>` : ""}
-        <div class="product-info">
-          <h3>${escapeHTML(product.name)}</h3>
-          <div class="price" id="price-${product.id}">${formatPrice(variantPrice)}</div>
-          ${colorHTML}
-          ${sizeHTML}
-          ${hasVariants && !chosen ? '<p class="variant-hint">Seleccione uma combinação disponível.</p>' : ""}
-          ${hasVariants && chosen && Number(chosen.stock) <= 0 ? '<p class="sold-out">ESGOTADO</p>' : ""}
-          ${!hasVariants && Number(product.stock) <= 0 ? '<p class="sold-out">ESGOTADO</p>' : ""}
-          <button class="add-button" type="button" ${canAdd ? "" : "disabled"}>${canAdd ? "Adicionar ao carrinho" : "Escolher opção"}</button>
-        </div>`;
-
-      card.querySelectorAll("[data-kind]").forEach(button => {
-        button.addEventListener("click", () => {
-          selectedVariants[product.id][button.dataset.kind] = button.dataset.value;
-          if (button.dataset.kind === "color") selectedVariants[product.id].size = "";
-          renderProducts();
-        });
-      });
-      const addButton = card.querySelector(".add-button");
-      addButton.addEventListener("click", () => addToCart(product.id));
+        <button class="product-card-open" type="button" aria-label="Ver detalhes de ${escapeHTML(product.name)}">
+          ${image}
+          <div class="product-info">
+            <h3>${escapeHTML(product.name)}</h3>
+            <div class="price">${formatPrice(product.price)}</div>
+            ${availableStock <= 0 ? '<p class="sold-out">ESGOTADO</p>' : '<p class="variant-hint">Ver fotografias e detalhes do produto</p>'}
+          </div>
+        </button>`;
+      card.querySelector(".product-card-open").addEventListener("click", () => openProductDetails(product.id));
       container.appendChild(card);
+    });
+  }
+
+  function getDetailMedia(product) {
+    const urls = Array.isArray(product.gallery_urls) ? product.gallery_urls : [];
+    const combined = [...urls, product.image_url].filter(Boolean);
+    return [...new Set(combined)].map(url => ({ type: "image", url }));
+  }
+
+  function openProductDetails(productId) {
+    const product = allProducts.find(p => p.id === productId);
+    if (!product) return;
+    currentDetailProductId = productId;
+    currentDetailMedia = getDetailMedia(product);
+    if (product.video_url) currentDetailMedia.push({ type: "video", url: product.video_url });
+    currentDetailMediaIndex = 0;
+    if (!selectedVariants[productId]) selectedVariants[productId] = { color: "", size: "" };
+    renderProductDetails();
+    const overlay = document.getElementById("product-detail");
+    overlay.classList.add("open");
+    overlay.setAttribute("aria-hidden", "false");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeProductDetails() {
+    const overlay = document.getElementById("product-detail");
+    overlay.classList.remove("open");
+    overlay.setAttribute("aria-hidden", "true");
+    document.body.style.overflow = "";
+    currentDetailProductId = null;
+  }
+
+  function changeDetailMedia(direction) {
+    if (!currentDetailMedia.length) return;
+    currentDetailMediaIndex = (currentDetailMediaIndex + direction + currentDetailMedia.length) % currentDetailMedia.length;
+    renderDetailMedia();
+  }
+
+  function selectDetailMedia(index) {
+    currentDetailMediaIndex = index;
+    renderDetailMedia();
+  }
+
+  function renderDetailMedia() {
+    const main = document.getElementById("detail-main-media");
+    const thumbs = document.getElementById("detail-thumbs");
+    if (!currentDetailMedia.length) {
+      main.innerHTML = '<div class="no-image">Oi Madame</div>';
+      thumbs.innerHTML = "";
+      return;
+    }
+    const item = currentDetailMedia[currentDetailMediaIndex];
+    main.innerHTML = item.type === "video"
+      ? `<video class="detail-main-video" controls playsinline preload="metadata"><source src="${escapeHTML(item.url)}" type="video/mp4"></video>`
+      : `<img class="detail-main-image" src="${escapeHTML(item.url)}" alt="Fotografia do produto">`;
+    thumbs.innerHTML = currentDetailMedia.map((media, index) => `
+      <button class="detail-thumb ${index === currentDetailMediaIndex ? "active" : ""}" type="button" onclick="selectDetailMedia(${index})" aria-label="Ver ${media.type === "video" ? "vídeo" : "fotografia " + (index + 1)}">
+        ${media.type === "video" ? '<span style="display:grid;place-items:center;width:56px;height:70px;background:#222;color:white">▶</span>' : `<img src="${escapeHTML(media.url)}" alt="">`}
+      </button>`).join("");
+  }
+
+  function renderProductDetails() {
+    const product = allProducts.find(p => p.id === currentDetailProductId);
+    if (!product) return;
+    renderDetailMedia();
+    const variants = allVariants.filter(v => v.product_id === product.id);
+    const colors = [...new Set(variants.map(v => v.color).filter(Boolean))];
+    const sizes = [...new Set(variants.map(v => v.size).filter(Boolean))];
+    const selected = selectedVariants[product.id] || (selectedVariants[product.id] = { color: "", size: "" });
+    if (colors.length === 1 && !selected.color) selected.color = colors[0];
+    if (sizes.length === 1 && !selected.size) selected.size = sizes[0];
+    const matching = variants.filter(v => (!selected.color || v.color === selected.color) && (!selected.size || v.size === selected.size));
+    const chosen = matching.length === 1 ? matching[0] : null;
+    const price = chosen && chosen.price != null ? chosen.price : product.price;
+    const colorHTML = colors.length ? `<div class="variant-group"><span class="variant-label">Escolha a cor</span><div class="color-options">${colors.map(c => {
+      const stock = variants.some(v => v.color === c && (!selected.size || v.size === selected.size) && Number(v.stock) > 0);
+      return `<button type="button" class="color-choice ${selected.color === c ? "selected" : ""}" style="background:${escapeHTML(colorValue(c))}" title="${escapeHTML(c)}" aria-label="${escapeHTML(c)}" data-detail-kind="color" data-detail-value="${escapeHTML(c)}" ${stock ? "" : "disabled"}></button>`;
+    }).join("")}</div><div class="variant-hint">${selected.color ? escapeHTML(selected.color) : "Seleccione uma cor"}</div></div>` : "";
+    const sizeHTML = sizes.length ? `<div class="variant-group"><span class="variant-label">Escolha o tamanho</span><div class="size-options">${sizes.map(sz => {
+      const stock = variants.some(v => v.size === sz && (!selected.color || v.color === selected.color) && Number(v.stock) > 0);
+      return `<button type="button" class="size-choice ${selected.size === sz ? "selected" : ""}" data-detail-kind="size" data-detail-value="${escapeHTML(sz)}" ${stock ? "" : "disabled"}>${escapeHTML(sz)}</button>`;
+    }).join("")}</div></div>` : "";
+    const stockText = variants.length ? (chosen ? (Number(chosen.stock) > 0 ? `Em stock: ${chosen.stock} unidade(s)` : "Esta combinação está esgotada") : "Seleccione uma combinação para consultar o stock") : (Number(product.stock) > 0 ? `Em stock: ${product.stock} unidade(s)` : "Produto esgotado");
+    const canAdd = variants.length ? !!chosen && Number(chosen.stock) > 0 : Number(product.stock) > 0;
+    document.getElementById("detail-info").innerHTML = `
+      <small style="color:var(--accent);letter-spacing:2px;font-weight:bold">OI MADAME</small>
+      <h2>${escapeHTML(product.name)}</h2>
+      <div class="price" style="font-size:23px">${formatPrice(price)}</div>
+      <p class="detail-description">${escapeHTML(product.description || "Consulte os detalhes deste artigo. Peça especial da Oi Madame.")}</p>
+      ${colorHTML}${sizeHTML}
+      <p class="detail-stock">${escapeHTML(stockText)}</p>
+      <button class="detail-add" type="button" ${canAdd ? "" : "disabled"}>${canAdd ? "Adicionar ao carrinho" : "Escolha uma opção disponível"}</button>
+    `;
+    document.querySelectorAll("[data-detail-kind]").forEach(button => button.addEventListener("click", () => {
+      selectedVariants[product.id][button.dataset.detailKind] = button.dataset.detailValue;
+      if (button.dataset.detailKind === "color") selectedVariants[product.id].size = "";
+      renderProductDetails();
+    }));
+    document.querySelector(".detail-add").addEventListener("click", () => {
+      if (addToCart(product.id)) closeProductDetails();
     });
   }
 
@@ -694,24 +771,23 @@
     let variant = null;
 
     if (variants.length) {
-      const selected =
-        selectedVariants[productId] || {};
+      const selected = selectedVariants[productId] || {};
       const matches = variants.filter(v =>
         (!selected.color || v.color === selected.color) &&
         (!selected.size || v.size === selected.size)
       );
       if (matches.length !== 1) {
         alert("Escolha uma combinação de cor e tamanho disponível.");
-        return;
+        return false;
       }
       variant = matches[0];
       if (Number(variant.stock) <= 0) {
         alert("Esta combinação está esgotada.");
-        return;
+        return false;
       }
     } else if (Number(product.stock) <= 0) {
       alert("Este produto está esgotado.");
-      return;
+      return false;
     }
 
     const key = productId + (variant ? "-" + variant.id : "");
@@ -721,7 +797,7 @@
     if (existing) {
       if (existing.quantity >= stock) {
         alert("Não há mais unidades disponíveis desta opção.");
-        return;
+        return false;
       }
       existing.quantity++;
     } else {
@@ -742,7 +818,9 @@
     }
     renderCart();
     alert("Produto adicionado ao carrinho!");
+    return true;
   }
+
   function renderCart() {
     const container = document.getElementById("cart-items");
     const count = cart.reduce((sum, item) => sum + item.quantity, 0);
@@ -783,6 +861,7 @@
       behavior: "smooth"
     });
   }
+
 let checkoutGpsLatitude = null;
 let checkoutGpsLongitude = null;
 
@@ -841,6 +920,7 @@ document.getElementById("gps-button").addEventListener("click", () => {
 });
 
 updateDeliveryFields();
+
   document.getElementById("checkout-form").addEventListener("submit", async function(e) {
   e.preventDefault();
 
@@ -898,6 +978,7 @@ updateDeliveryFields();
       p_gps_longitude: checkoutGpsLongitude,
       p_notes: notes || null
     });
+
     if (error) throw error;
 
     if (!data || data.success !== true) {
@@ -926,11 +1007,20 @@ updateDeliveryFields();
     button.textContent = "Confirmar encomenda";
   }
 });
+
+  document.getElementById("product-detail").addEventListener("click", event => {
+    if (event.target.id === "product-detail") closeProductDetails();
+  });
+
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeProductDetails();
+  });
+
   loadStore();
 </script>
 
 </body>
-  </html>
+</html>
 
 
 
@@ -938,387 +1028,4 @@ updateDeliveryFields();
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+  
