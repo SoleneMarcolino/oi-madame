@@ -293,11 +293,12 @@ async function loadDashboard(){
       email:$("login-email").value.trim(),
       password:$("login-password").value
     });
+if(error)throw error;
 
-    if(error)throw error;
+alert("Login aceite pelo Supabase!");
 
-    await checkAdmin();
-
+await checkAdmin();
+    
   }catch(err){
     showMessage("login-message","Não foi possível entrar: "+(err?.message||String(err)));
     $("login-panel").classList.remove("hidden");
