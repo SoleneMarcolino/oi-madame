@@ -96,6 +96,10 @@ label{font-size:13px;font-weight:bold}.form-grid{display:grid;grid-template-colu
         placeholder="Ex.: Vestidos"
         required
       >
+     <label for="category-parent">Categoria principal</label>
+<select id="category-parent">
+  <option value="">A carregar categorias...</option>
+</select>
 
       <button type="submit">Guardar categoria</button>
       <button type="button" class="secondary" onclick="resetCategoryForm()">Limpar</button>
@@ -312,7 +316,7 @@ await checkAdmin();
 async function loadCategories(){
   const {data,error}=await supabaseClient
     .from("categories")
-    .select("id,name,active")
+    .select("id,name,active,parent_id")
     .order("name");
 
   if(error){
@@ -323,6 +327,19 @@ async function loadCategories(){
   adminCategories=data||[];
 
   const activeCategories=adminCategories.filter(c=>c.active);
+ const parentCategories=adminCategories.filter(c=>c.active&&!c.parent_id);
+
+$("category-parent").innerHTML=
+  '<option value="">Categoria principal (nenhuma)</option>'+
+  parentCategories.map(c=>
+    `<option value="${c.id}">${esc(c.name)}</option>`
+  ).join("");
+
+$("category-parent").innerHTML=
+  '<option value="">Categoria principal (nenhuma)</option>'+
+  parentCategories.map(c=>
+    `<option value="${c.id}">${esc(c.name)}</option>`
+  ).join("");
 
   $("product-category").innerHTML=
     '<option value="">Sem categoria</option>'+
@@ -345,7 +362,14 @@ function renderCategories(){
     <div class="panel">
       <div>
         <strong>${esc(c.name)}</strong>
-        <span>${c.active?"Activa":"Desactivada"}</span>
+
+<small style="display:block;color:#777;margin-top:5px">
+  ${c.parent_id
+    ? "Subcategoria de: "+esc(adminCategories.find(p=>p.id===c.parent_id)?.name||"")
+    : "Categoria principal"}
+</small>
+
+<span>${c.active?"Activa":"Desactivada"}</span>
       </div>
 
       <button onclick="editCategory('${c.id}')">Editar</button>
@@ -367,6 +391,7 @@ function editCategory(id){
 
   $("category-id").value=category.id;
   $("category-name").value=category.name;
+ $("category-parent").value=category.parent_id||"";
   $("category-message").textContent="A editar categoria: "+category.name;
 
   $("category-form").scrollIntoView({behavior:"smooth"});
@@ -404,13 +429,19 @@ $("category-form").addEventListener("submit",async function(e){
   if(id){
     result=await supabaseClient
       .from("categories")
-      .update({name:name})
+      .update({
+  name:name,
+  parent_id:$("category-parent").value||null
+})
       .eq("id",id);
   }else{
     result=await supabaseClient
       .from("categories")
-      .insert({name:name,active:true});
-  }
+      .insert({
+  name:name,
+  active:true,
+  parent_id:$("category-parent").value||null
+});
 
   if(result.error){
     message.textContent="Erro: "+result.error.message;
