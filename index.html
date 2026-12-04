@@ -363,6 +363,18 @@
       line-height: 1.8;
     }
 
+    .app-view { display:none; min-height:65vh; padding-bottom:28px; }
+    .app-view.active { display:block; }
+    .bottom-nav { position:fixed; left:0; right:0; bottom:0; z-index:80; display:grid; grid-template-columns:repeat(5,1fr); background:#fff; border-top:1px solid var(--border); padding:7px 4px calc(7px + env(safe-area-inset-bottom)); box-shadow:0 -3px 14px rgba(0,0,0,.06); }
+    .bottom-nav button { border:0; background:transparent; color:#777; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; padding:5px 2px; }
+    .bottom-nav button span:first-child { font-size:21px; line-height:1.2; }
+    .bottom-nav button.active { color:var(--accent); font-weight:bold; }
+    body { padding-bottom:76px; }
+    .category-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .category-tile { border:1px solid var(--border); border-radius:6px; background:var(--soft); padding:18px 12px; text-align:center; color:var(--text); }
+    .profile-panel { background:var(--soft); border-radius:7px; padding:24px; line-height:1.7; }
+    .profile-panel h2 { font-family:Georgia,serif; }
+    @media(min-width:650px) { .category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (min-width: 650px) {
       .products {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -383,12 +395,13 @@
 <header>
   <div class="topbar">
     <div class="brand">Oi <span>Madame</span></div>
-    <button class="cart-button" onclick="irParaCarrinho()">
+    <button class="cart-button" onclick="showView('carrinho')">
       Carrinho (<span id="cart-count">0</span>)
     </button>
   </div>
 </header>
 
+<section class="app-view active" id="view-loja">
 <section class="hero">
   <small>OI MADAME</small>
   <h1>O seu estilo, a sua escolha.</h1>
@@ -420,65 +433,64 @@
       <div class="empty">A carregar produtos...</div>
     </div>
   </section>
+</section>
 
+<section class="app-view" id="view-categoria">
+  <h2 class="section-title">Comprar por categoria</h2>
+  <p>Escolha uma categoria para ver os artigos disponíveis.</p>
+  <div class="category-grid" id="category-grid"></div>
+</section>
 
-  <section class="detail-overlay" id="product-detail" aria-hidden="true">
-    <div class="detail-panel">
-      <button class="detail-close" type="button" onclick="closeProductDetails()" aria-label="Fechar">×</button>
-      <div class="detail-layout">
-        <div class="detail-media">
-          <div id="detail-main-media"></div>
-          <div class="detail-arrows"><button type="button" onclick="changeDetailMedia(-1)">‹ Anterior</button><button type="button" onclick="changeDetailMedia(1)">Seguinte ›</button></div>
-          <div class="detail-thumbs" id="detail-thumbs"></div>
-        </div>
-        <div class="detail-info" id="detail-info"></div>
+<section class="app-view" id="view-tendencias">
+  <h2 class="section-title">Tendências</h2>
+  <p>Descubra as novidades e os artigos em destaque.</p>
+  <div class="products" id="trending-products"><div class="empty">A carregar tendências...</div></div>
+</section>
+
+<section class="detail-overlay" id="product-detail" aria-hidden="true">
+  <div class="detail-panel">
+    <button class="detail-close" type="button" onclick="closeProductDetails()" aria-label="Fechar">×</button>
+    <div class="detail-layout">
+      <div class="detail-media">
+        <div id="detail-main-media"></div>
+        <div class="detail-arrows"><button type="button" onclick="changeDetailMedia(-1)">‹ Anterior</button><button type="button" onclick="changeDetailMedia(1)">Seguinte ›</button></div>
+        <div class="detail-thumbs" id="detail-thumbs"></div>
       </div>
+      <div class="detail-info" id="detail-info"></div>
     </div>
-  </section>
+  </div>
+</section>
 
+<section class="app-view" id="view-carrinho">
+  <h2 class="section-title">Carrinho e encomenda</h2>
   <section class="cart-panel" id="carrinho">
     <h2 class="section-title">O meu carrinho</h2>
-    <div id="cart-items">
-      <p>O seu carrinho está vazio.</p>
-    </div>
-    <div class="cart-total">
-      Total: <span id="cart-total">0 Kz</span>
-    </div>
-    <p style="font-size:13px;color:#777;text-align:right">
-      Os custos de entrega serão confirmados antes da finalização.
-    </p>
+    <div id="cart-items"><p>O seu carrinho está vazio.</p></div>
+    <div class="cart-total">Total: <span id="cart-total">0 Kz</span></div>
+    <p style="font-size:13px;color:#777;text-align:right">Os custos de entrega serão confirmados antes da finalização.</p>
   </section>
-
   <section class="cart-panel" id="checkout">
     <h2 class="section-title">Finalizar encomenda</h2>
-
     <p>Preencha os seus dados para concluir a encomenda.</p>
-
     <form id="checkout-form">
       <label for="customer-name">Nome completo</label>
       <input id="customer-name" type="text" required placeholder="O seu nome">
-
       <label for="customer-phone">Telefone</label>
       <input id="customer-phone" type="tel" required placeholder="9XXXXXXXX">
-
       <label for="delivery-type">Modalidade de entrega</label>
       <select id="delivery-type" required>
         <option value="">Seleccione</option>
         <option value="Levantamento presencial">Levantamento presencial — Namibe</option>
         <option value="Entrega ao domicílio">Entrega ao domicílio</option>
       </select>
-
       <div id="delivery-fields">
         <label for="province">Província</label>
         <input id="province" type="text" placeholder="Ex.: Benguela">
-
         <label for="delivery-address">Endereço de entrega</label>
         <textarea id="delivery-address" placeholder="Rua, bairro, referência..."></textarea>
-
         <button type="button" id="gps-button">Partilhar localização GPS</button>
         <p id="gps-status"></p>
       </div>
-
       <label for="payment-method">Método de pagamento</label>
       <select id="payment-method" required>
         <option value="">Seleccione</option>
@@ -487,18 +499,32 @@
         <option value="PayPay">PayPay</option>
         <option value="Pagamento em mão">Pagamento em mão — apenas levantamento</option>
       </select>
-
       <label for="checkout-notes">Observações (opcional)</label>
       <textarea id="checkout-notes" placeholder="Alguma informação adicional?"></textarea>
-
-      <button type="submit" class="primary-button">
-        Confirmar encomenda
-      </button>
-
+      <button type="submit" class="primary-button">Confirmar encomenda</button>
       <div id="checkout-message"></div>
     </form>
   </section>
+</section>
+
+<section class="app-view" id="view-mim">
+  <h2 class="section-title">A minha conta</h2>
+  <div class="profile-panel">
+    <h2>Bem-vinda à Oi Madame</h2>
+    <p>Acompanhe as suas compras e fale connosco sempre que precisar.</p>
+    <p><strong>Localização:</strong><br>Centralidade da Praia Amélia, Bloco I-188 — Namibe, Angola.</p>
+    <p>Para informações sobre encomendas, contacte a equipa Oi Madame.</p>
+  </div>
+</section>
 </main>
+
+<nav class="bottom-nav" aria-label="Navegação principal">
+  <button type="button" class="active" data-view="loja" onclick="showView('loja')"><span>⌂</span><span>Loja</span></button>
+  <button type="button" data-view="categoria" onclick="showView('categoria')"><span>▦</span><span>Categoria</span></button>
+  <button type="button" data-view="tendencias" onclick="showView('tendencias')"><span>✦</span><span>Tendências</span></button>
+  <button type="button" data-view="carrinho" onclick="showView('carrinho')"><span>🛍</span><span>Carrinho</span></button>
+  <button type="button" data-view="mim" onclick="showView('mim')"><span>♙</span><span>Mim</span></button>
+</nav>
 
 <footer>
   <strong>Oi Madame</strong><br>
@@ -565,6 +591,33 @@
 
     renderCategories();
     renderProducts();
+    renderCategoryTiles();
+    renderTrendingProducts();
+  }
+
+  function renderCategoryTiles() {
+    const grid = document.getElementById("category-grid");
+    if (!grid) return;
+    grid.innerHTML = "";
+    allCategories.forEach(category => {
+      const button = document.createElement("button");
+      button.className = "category-tile";
+      button.textContent = category.name;
+      button.onclick = () => {
+        selectedCategory = category.id;
+        renderCategories();
+        showView("loja");
+      };
+      grid.appendChild(button);
+    });
+    if (!allCategories.length) grid.innerHTML = '<div class="empty">Ainda não existem categorias disponíveis.</div>';
+  }
+
+  function renderTrendingProducts() {
+    const container = document.getElementById("trending-products");
+    if (!container) return;
+    const featured = allProducts.filter(p => p.featured === true);
+    renderProductCards(container, featured, "Ainda não existem artigos em destaque.");
   }
 
   function renderCategories() {
@@ -574,8 +627,7 @@
       <button class="category-button ${selectedCategory === "todos" ? "active" : ""}"
         onclick="filterCategory('todos', this)">Todos</button>
     `;
-
-    allCategories.forEach(category => {
+    ch(category => {
       const button = document.createElement("button");
       button.className = "category-button";
       button.textContent = category.name;
@@ -625,12 +677,16 @@
         (product.description || "").toLowerCase().includes(search);
       return matchesCategory && matchesSearch;
     });
+    renderProductCards(container, filtered, "Não encontrámos produtos nesta pesquisa.");
+  }
+
+  function renderProductCards(container, products, emptyMessage) {
     container.innerHTML = "";
-    if (!filtered.length) {
-      container.innerHTML = '<div class="empty">Não encontrámos produtos nesta pesquisa.</div>';
+    if (!products.length) {
+      container.innerHTML = `<div class="empty">${escapeHTML(emptyMessage)}</div>`;
       return;
     }
-    filtered.forEach(product => {
+    products.forEach(product => {
       const variants = allVariants.filter(v => v.product_id === product.id);
       const availableStock = variants.length
         ? variants.reduce((sum, v) => sum + Number(v.stock || 0), 0)
@@ -640,18 +696,21 @@
         : `<div class="no-image">Oi Madame</div>`;
       const card = document.createElement("article");
       card.className = "product";
-      card.innerHTML = `
-        <button class="product-card-open" type="button" aria-label="Ver detalhes de ${escapeHTML(product.name)}">
-          ${image}
-          <div class="product-info">
-            <h3>${escapeHTML(product.name)}</h3>
-            <div class="price">${formatPrice(product.price)}</div>
-            ${availableStock <= 0 ? '<p class="sold-out">ESGOTADO</p>' : '<p class="variant-hint">Ver fotografias e detalhes do produto</p>'}
-          </div>
-        </button>`;
+      card.innerHTML = `<button class="product-card-open" type="button" aria-label="Ver detalhes de ${escapeHTML(product.name)}">${image}<div class="product-info"><h3>${escapeHTML(product.name)}</h3><div class="price">${formatPrice(product.price)}</div>${availableStock <= 0 ? '<p class="sold-out">ESGOTADO</p>' : '<p class="variant-hint">Ver fotografias e detalhes do produto</p>'}</div></button>`;
       card.querySelector(".product-card-open").addEventListener("click", () => openProductDetails(product.id));
       container.appendChild(card);
     });
+  }
+
+  function showView(viewName) {
+    document.querySelectorAll(".app-view").forEach(view => view.classList.remove("active"));
+    const target = document.getElementById("view-" + viewName);
+    if (target) target.classList.add("active");
+    document.querySelectorAll(".bottom-nav button").forEach(button => {
+      button.classList.toggle("active", button.dataset.view === viewName);
+    });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (viewName === "carrinho") renderCart();
   }
 
   function getDetailMedia(product) {
@@ -857,9 +916,7 @@
   }
 
   function irParaCarrinho() {
-    document.getElementById("carrinho").scrollIntoView({
-      behavior: "smooth"
-    });
+    showView("carrinho");
   }
 
 let checkoutGpsLatitude = null;
@@ -921,7 +978,7 @@ document.getElementById("gps-button").addEventListener("click", () => {
 
 updateDeliveryFields();
 
-  document.getElementById("checkout-form").addEventListener("submit", async function(e) {
+document.getElementById("checkout-form").addEventListener("submit", async function(e) {
   e.preventDefault();
 
   const message = document.getElementById("checkout-message");
@@ -1021,11 +1078,3 @@ updateDeliveryFields();
 
 </body>
 </html>
-
-
-
-
-
-
-
-  
