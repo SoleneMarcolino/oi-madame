@@ -334,6 +334,17 @@ async function loadCategories(){
     !c.parent_id &&
     (name.includes("femin") || name.includes("mascul"));
 });
+ $("category-parent").innerHTML=
+  '<option value="">Seleccionar categoria principal</option>'+
+  parentCategories.map(c=>
+    `<option value="${c.id}">${esc(c.name)}</option>`
+  ).join("");
+
+$("product-category").innerHTML=
+  '<option value="">Sem categoria</option>'+
+  activeCategories.map(c=>
+    `<option value="${c.id}">${esc(c.name)}</option>`
+  ).join("");
 
   renderCategories();
 }
