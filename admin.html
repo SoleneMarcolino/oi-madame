@@ -335,12 +335,6 @@ $("category-parent").innerHTML=
     `<option value="${c.id}">${esc(c.name)}</option>`
   ).join("");
 
-$("category-parent").innerHTML=
-  '<option value="">Categoria principal (nenhuma)</option>'+
-  parentCategories.map(c=>
-    `<option value="${c.id}">${esc(c.name)}</option>`
-  ).join("");
-
   $("product-category").innerHTML=
     '<option value="">Sem categoria</option>'+
     activeCategories.map(c=>
@@ -435,24 +429,25 @@ $("category-form").addEventListener("submit",async function(e){
 })
       .eq("id",id);
   }else{
-    result=await supabaseClient
-      .from("categories")
-      .insert({
-  name:name,
-  active:true,
-  parent_id:$("category-parent").value||null
-});
+  result=await supabaseClient
+    .from("categories")
+    .insert({
+      name:name,
+      active:true,
+      parent_id:$("category-parent").value||null
+    });
+}
 
-  if(result.error){
-    message.textContent="Erro: "+result.error.message;
-    return;
-  }
+if(result.error){
+  message.textContent="Erro: "+result.error.message;
+  return;
+}
 
-  message.textContent="Categoria guardada com sucesso!";
-  resetCategoryForm();
+message.textContent="Categoria guardada com sucesso!";
+resetCategoryForm();
 
-  await loadCategories();
-  await loadDashboard();
+await loadCategories();
+await loadDashboard();
 });
 async function loadProducts(){
   const {data,error}=await supabaseClient
