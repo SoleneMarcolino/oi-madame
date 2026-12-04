@@ -568,7 +568,7 @@
 
     const categoriesResult = await supabaseClient
       .from("categories")
-      .select("id,name,active")
+      .select("id,name,active,parent_id")
       .eq("active", true)
       .order("name");
 
@@ -596,21 +596,30 @@
   }
 
   function renderCategoryTiles() {
-    const grid = document.getElementById("category-grid");
-    if (!grid) return;
-    grid.innerHTML = "";
-    allCategories.forEach(category => {
-      const button = document.createElement("button");
-      button.className = "category-tile";
-      button.textContent = category.name;
-      button.onclick = () => {
-        selectedCategory = category.id;
-        renderCategories();
-        showView("loja");
-      };
-      grid.appendChild(button);
-    });
-    if (!allCategories.length) grid.innerHTML = '<div class="empty">Ainda não existem categorias disponíveis.</div>';
+  const grid = document.getElementById("category-grid");
+  if (!grid) return;
+
+  grid.innerHTML = "";
+
+  const mainCategories = allCategories.filter(category => !category.parent_id);
+
+  mainCategories.forEach(category => {
+    const button = document.createElement("button");
+    button.className = "category-tile";
+    button.textContent = category.name;
+
+    button.onclick = () => {
+      selectedCategory = category.id;
+      renderCategories();
+      showView("loja");
+    };
+
+    grid.appendChild(button);
+  });
+
+  if (!mainCategories.length) {
+    grid.innerHTML = '<div class="empty">Ainda não existem categorias disponíveis.</div>';
+  }
   }
 
   function renderTrendingProducts() {
@@ -621,19 +630,40 @@
   }
 
   function renderCategories() {
-    const container = document.getElementById("categories");
+  function renderCategories() {
+  const container = document.getElementById("categories");
+  if (!container) return;
 
-    container.innerHTML = `
-      <button class="category-button ${selectedCategory === "todos" ? "active" : ""}"
-        onclick="filterCategory('todos', this)">Todos</button>
-    `;
-    ch(category => {
-      const button = document.createElement("button");
-      button.className = "category-button";
-      button.textContent = category.name;
-      button.onclick = () => filterCategory(category.id, button);
-      container.appendChild(button);
-    });
+  const currentCategory = allCategories.find(
+    category => category.id === selectedCategory
+  );
+
+  const parentCategory = currentCategory?.parent_id
+    ? allCategories.find(category => category.id === currentCategory.parent_id)
+    : currentCategory;
+
+  const subcategories = parentCategory
+    ? allCategories.filter(category => category.parent_id === parentCategory.id)
+    : [];
+
+  container.innerHTML = "";
+
+  const allButton = document.createElement("button");
+  allButton.className = "category-button active";
+  allButton.textContent = "Todos";
+  allButton.onclick = () => {
+    filterCategory(parentCategory ? parentCategory.id : "todos", allButton);
+  };
+
+  container.appendChild(allButton);
+
+  subcategories.forEach(category => {
+    const button = document.createElement("button");
+    button.className = "category-button";
+    button.textContent = category.name;
+    button.onclick = () => filterCategory(category.id, button);
+    container.appendChild(button);
+  });
   }
 
   function filterCategory(categoryId, button) {
@@ -669,16 +699,38 @@
   }
 
   function renderProducts() {
-    const container = document.getElementById("products");
-    const search = document.getElementById("search").value.trim().toLowerCase();
-    const filtered = allProducts.filter(product => {
-      const matchesCategory = selectedCategory === "todos" || product.category_id === selectedCategory;
-      const matchesSearch = product.name.toLowerCase().includes(search) ||
-        (product.description || "").toLowerCase().includes(search);
-      return matchesCategory && matchesSearch;
-    });
-    renderProductCards(container, filtered, "Não encontrámos produtos nesta pesquisa.");
+  const container = document.getElementById("products");
+  const search = document.getElementById("search").value.trim().toLowerCase();
+
+  const selected = allCategories.find(
+    category => category.id === selectedCategory
+  );
+
+  let categoryIds = null;
+
+  if (selectedCategory !== "todos") {
+    categoryIds = [selectedCategory];
+
+    if (selected && !selected.parent_id) {
+      const subcategories = allCategories.filter(
+        category => category.parent_id === selectedCategory
+      );
+
+      categoryIds.push(...subcategories.map(category => category.id));
+    }
   }
+
+  const filtered = allProducts.filter(product => {
+    const matchesCategory = !categoryIds || categoryIds.includes(product.category_id);
+
+    const matchesSearch = product.name.toLowerCase().includes(search) ||
+      (product.description || "").toLowerCase().includes(search);
+
+    return matchesCategory && matchesSearch;
+  });
+
+  renderProductCards(container, filtered, "Não encontrámos produtos nesta pesquisa.");
+      }
 
   function renderProductCards(container, products, emptyMessage) {
     container.innerHTML = "";
