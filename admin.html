@@ -256,25 +256,7 @@ const {data:profile,error}=await supabaseClient.from("profiles").select("role").
 if(error)throw error;
 if(!profile||profile.role!=="admin"){await supabaseClient.auth.signOut();showMessage("login-message","Esta conta não tem autorização de administrador.");$("login-panel").classList.remove("hidden");$("admin-area").classList.add("hidden");return}
 $("login-panel").classList.add("hidden");$("admin-area").classList.remove("hidden");$("admin-email").textContent=session.user.email||"";await loadDashboard()}
-$("login-form").addEventListener("submit",async e=>{
-e.preventDefault();
-hideMessage("login-message");
-const button=e.currentTarget.querySelector('button[type="submit"]');
-const originalText=button.textContent;
-button.disabled=true;button.textContent="A entrar...";
-try{
-if(!supabaseClient)throw new Error("A biblioteca de autenticação não carregou. Verifique a ligação à internet e actualize a página.");
-const {error}=await
-if(error)throw error;
-await checkAdmin();
-}catch(err){
-showMessage("login-message","Não foi possível entrar: "+(err?.message||String(err)));
-$("login-panel").classList.remove("hidden");
-$("admin-area").classList.add("hidden");
-}finally{
-button.disabled=false;button.textContent=originalText;
-}
-});
+
 async function logout(){await supabaseClient.auth.signOut();location.reload()}
 
 async function loadDashboard(){
@@ -291,7 +273,39 @@ async function loadDashboard(){
   $("count-suppliers").textContent=s.error?"—":s.count;
 
   await Promise.all([loadCategories(),loadProducts(),loadSuppliers()]);
-}
+ $("login-form").addEventListener("submit",async e=>{
+  e.preventDefault();
+  hideMessage("login-message");
+
+  const button=e.currentTarget.querySelector('button[type="submit"]');
+  const originalText=button.textContent;
+
+  button.disabled=true;
+  button.textContent="A entrar...";
+
+  try{
+    if(!supabaseClient) {
+      throw new Error("A ligação à autenticação não foi carregada. Verifique a internet.");
+    }
+
+    const {error}=await supabaseClient.auth.signInWithPassword({
+      email:$("login-email").value.trim(),
+      password:$("login-password").value
+    });
+
+    if(error)throw error;
+
+    await checkAdmin();
+
+  }catch(err){
+    showMessage("login-message","Não foi possível entrar: "+(err?.message||String(err)));
+    $("login-panel").classList.remove("hidden");
+    $("admin-area").classList.add("hidden");
+  }finally{
+    button.disabled=false;
+    button.textContent=originalText;
+  }
+});
 
 async function loadCategories(){
   const {data,error}=await supabaseClient
