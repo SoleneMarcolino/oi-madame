@@ -273,6 +273,7 @@ async function loadDashboard(){
   $("count-suppliers").textContent=s.error?"—":s.count;
 
   await Promise.all([loadCategories(),loadProducts(),loadSuppliers()]);
+}
  $("login-form").addEventListener("submit",async e=>{
   e.preventDefault();
   hideMessage("login-message");
@@ -331,7 +332,6 @@ async function loadCategories(){
   renderCategories();
 }
 
-supabaseClient.auth.signInWithPassword({email:$("login-email").value.trim(),password:$("login-password").value});
 function renderCategories(){
   const container=$("categories-list");
 
