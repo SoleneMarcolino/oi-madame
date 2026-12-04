@@ -332,7 +332,7 @@ async function loadCategories(){
 
   return c.active &&
     !c.parent_id &&
-    (name.includes("femin") || name.includes("mascul"));
+    (name === "feminino" || name === "masculino")
 });
  $("category-parent").innerHTML=
   '<option value="">Seleccionar categoria principal</option>'+
