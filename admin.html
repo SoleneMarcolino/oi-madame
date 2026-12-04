@@ -327,17 +327,13 @@ async function loadCategories(){
   adminCategories=data||[];
 
   const activeCategories=adminCategories.filter(c=>c.active);
- const parentCategories=adminCategories.filter(c=>
-  c.active &&
-  !c.parent_id &&
-  ["feminino","masculino"].includes(c.name.trim().toLowerCase())
-);
+ const parentCategories=adminCategories.filter(c=>{
+  const name=c.name.trim().toLowerCase();
 
-$("category-parent").innerHTML=
-  '<option value="">Seleccionar categoria principal</option>'+
-  parentCategories.map(c=>
-    `<option value="${c.id}">${esc(c.name)}</option>`
-  ).join("");
+  return c.active &&
+    !c.parent_id &&
+    (name.includes("femin") || name.includes("mascul"));
+});
 
   renderCategories();
 }
